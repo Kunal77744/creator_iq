@@ -235,7 +235,9 @@ function CreatorDashboard() {
           <>
             <span className={"sample-pill " + (overview.is_live ? "live" : "")}>{overview.is_live ? "Live" : "Synced"}</span>
             Channel: <strong>{overview.channel_name}</strong>
-            {overview.last_synced_at && <> • last synced {new Date(overview.last_synced_at + "Z").toLocaleString("en-IN")}</>}
+            {overview.last_synced_at && (
+              <> • last synced {new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(overview.last_synced_at) ? overview.last_synced_at : overview.last_synced_at + "Z").toLocaleString("en-IN")}</>
+            )}
             {" • "}showing last {days} days
           </>
         ) : (
@@ -261,7 +263,7 @@ function CreatorDashboard() {
       <div className="row row-b">
         <TopPosts posts={posts} />
         <div className="stack">
-          <Audience followers={overview?.subscribers} platform={platform} />
+          <Audience followers={overview?.subscribers} platform={platform} days={days} />
           <Revenue overview={overview} days={days} />
         </div>
       </div>

@@ -57,3 +57,22 @@ def test_rate_limit_blocks_excess_requests_with_429(monkeypatch):
         rl.check_rate_limit("test:127.0.0.1", limit=3, window_seconds=60)
     assert exc.value.status_code == 429
     rl.reset_rate_limits()
+
+
+def test_marketing_overview_blocks_creator_role(client, h):
+    """Verify creator and agency roles cannot access global marketing overview."""
+    assert client.get("/api/v1/analytics/marketing/overview", headers=h["creator"]).status_code == 403
+    assert client.get("/api/v1/analytics/marketing/overview", headers=h["agency"]).status_code == 403
+
+
+def test_csv_export_neutralizes_formula_injection(client, h):
+    """Verify CSV export prefixes leading formula characters to prevent spreadsheet injection."""
+    r_add = client.post(
+        "/api/v1/revenue",
+        json={"source": "sponsorship", "title": "=CMD|' /C calc'!A0", "amount": 1000},
+        headers=h["creator"],
+    )
+    assert r_add.status_code == 201
+    r_csv = client.get("/api/v1/reports/export?report_type=revenue", headers=h["creator"])
+    assert r_csv.status_code == 200
+    assert "'=CMD|" in r_csv.text

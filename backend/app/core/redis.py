@@ -5,6 +5,8 @@ from typing import Any, Optional
 
 import redis
 
+import os
+
 from ..config import REDIS_URL
 
 log = logging.getLogger("creatoriq.redis")
@@ -13,9 +15,17 @@ log = logging.getLogger("creatoriq.redis")
 _client: Optional[redis.Redis] = None
 
 
+def _is_serverless_without_redis() -> bool:
+    """Skip localhost Redis connection attempts on Vercel when REDIS_URL is unconfigured."""
+    on_vercel = os.getenv("VERCEL", "") == "1" or os.getenv("VERCEL_ENV", "").lower() == "production"
+    return on_vercel and REDIS_URL in {"", "redis://localhost:6379/0"}
+
+
 def get_redis_client() -> Optional[redis.Redis]:
     """Return a shared Redis client, or None if Redis is unavailable."""
     global _client
+    if _is_serverless_without_redis():
+        return None
     if _client is None:
         try:
             _client = redis.Redis.from_url(REDIS_URL, decode_responses=True, socket_connect_timeout=2)

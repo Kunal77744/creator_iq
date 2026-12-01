@@ -13,8 +13,9 @@ from ..ai.rag.ingestion import index_creator_content
 from ..config import YOUTUBE_API_KEY
 from ..core.redis import cache_delete_prefix, cache_get, cache_set
 from ..database import get_db
-from ..deps import get_current_user
+from ..deps import get_current_user, require_roles
 from ..models import AudienceAnalytics, Creator, Post, PostAnalytics, SocialAccount, User
+from ..roles import ADMIN, MARKETING_TEAM
 from ..services.youtube import YouTubeAPIError, sync_youtube_channel_to_db
 from ..services.instagram import InstagramAPIError, sync_instagram_to_db
 
@@ -132,12 +133,14 @@ def sync_instagram(data: InstagramSyncRequest, current_user: User = Depends(get_
     if not username:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Instagram username is required (e.g. hiteshchoudharyofficial)")
     try:
-        return sync_instagram_to_db(creator.creator_id, username, db)
+        res = sync_instagram_to_db(creator.creator_id, username, db)
     except InstagramAPIError as e:
         raise HTTPException(e.status, e.message)
     except IntegrityError:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "This Instagram account is already connected to another creator.")
+    cache_delete_prefix(f"analytics:overview:{current_user.user_id}:")
+    return res
 
 
 @router.get("/overview")
@@ -228,7 +231,7 @@ def get_posts(
 
 @router.get("/posts/top")
 def get_top_posts(
-    limit: int = 4,
+    limit: int = Query(4, ge=1, le=100),
     days: int = Query(30, ge=1, le=3650),
     platform: Optional[str] = Query(None),
     current_user: User = Depends(get_current_user),
@@ -402,7 +405,7 @@ def get_audience_analytics(
 @router.get("/marketing/overview")
 def get_marketing_overview(
     days: int = Query(30, ge=1, le=3650),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(MARKETING_TEAM, ADMIN)),
     db: Session = Depends(get_db),
 ):
     """Aggregate platform-wide post counts, views, engagement, and content type breakdown for marketing view."""

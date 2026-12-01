@@ -3,18 +3,20 @@ import { useEffect, useState } from "react";
 import { Area, AreaChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import AppLayout from "../components/AppLayout.jsx";
 import api, { errorMessage } from "../api";
+import { useDateRange } from "../dashboard/DateRangeContext.jsx";
 
-// AudiencePage component fetching 30-day audience growth and demographic insights
+// AudiencePage component fetching audience growth and demographic insights
 export default function AudiencePage() {
+  const { days } = useDateRange();
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
 
-  // Fetch 30-day audience analytics on component mount
+  // Fetch audience analytics whenever the selected date range changes
   useEffect(() => {
-    api.get("/api/v1/analytics/audience?days=30")
+    api.get(`/api/v1/analytics/audience?days=${days}`)
       .then((r) => setData(r.data))
       .catch((e) => setErr(errorMessage(e)));
-  }, []);
+  }, [days]);
 
   const demo = data?.demographics;
 

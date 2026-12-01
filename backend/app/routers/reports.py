@@ -15,6 +15,13 @@ from ..models import Creator, Post, RevenueEntry, SocialAccount, User
 router = APIRouter(prefix="/reports", tags=["Reports & Export"])
 
 
+def _csv_safe(value: object) -> object:
+    """Neutralize leading spreadsheet formula characters to prevent CSV formula injection."""
+    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 @router.get("/export")
 def export_report(
     report_type: str = Query("analytics", pattern="^(analytics|revenue|platforms)$"),
@@ -35,7 +42,7 @@ def export_report(
             .order_by(RevenueEntry.earned_at.desc())
         ).all()
         for r in rows:
-            writer.writerow([r.revenue_id, r.title, r.source, r.platform, r.amount, r.status, r.earned_at.isoformat()])
+            writer.writerow([r.revenue_id, _csv_safe(r.title), r.source, _csv_safe(r.platform), r.amount, r.status, r.earned_at.isoformat()])
         filename = "creatoriq_revenue_report.csv"
 
     elif report_type == "platforms":
@@ -47,7 +54,7 @@ def export_report(
             if creator else []
         )
         for a in accounts:
-            writer.writerow([a.platform.capitalize(), a.username or a.platform_user_id, a.followers, a.total_views, a.video_count, a.is_live])
+            writer.writerow([a.platform.capitalize(), _csv_safe(a.username or a.platform_user_id), a.followers, a.total_views, a.video_count, a.is_live])
         filename = "creatoriq_platforms_report.csv"
 
     else:
@@ -62,7 +69,7 @@ def export_report(
                 a = p.analytics
                 writer.writerow([
                     p.post_id,
-                    (p.caption or "Untitled").replace("\n", " "),
+                    _csv_safe((p.caption or "Untitled").replace("\n", " ")),
                     acc_map.get(p.account_id, "").capitalize(),
                     p.content_type or "video",
                     a.views if a else 0,

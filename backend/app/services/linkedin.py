@@ -93,18 +93,7 @@ def sync_linkedin_to_db(creator_id: int, userinfo: dict, access_token: str, expi
     sub_id = userinfo.get("sub", "")
     name = userinfo.get("name") or (f"{userinfo.get('given_name', '')} {userinfo.get('family_name', '')}").strip() or "LinkedIn Creator"
 
-    # Avoid duplicate conflict on platform + user_id
-    if sub_id:
-        conflicts = db.scalars(
-            select(SocialAccount).where(
-                SocialAccount.platform == "linkedin",
-                SocialAccount.platform_user_id == sub_id,
-                SocialAccount.creator_id != creator_id,
-            )
-        ).all()
-        for c in conflicts:
-            db.delete(c)
-        db.flush()
+    # Migration 0005 scopes social_accounts uniqueness per creator, so do not delete other creators' accounts.
 
     account = db.scalars(
         select(SocialAccount).where(

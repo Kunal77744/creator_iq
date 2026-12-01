@@ -108,7 +108,7 @@ def linkedin_callback(code: str, state: str, db: Session = Depends(get_db)):
     # Look up the user and ensure they have a Creator profile row
     user_id = int(payload.get("sub", 0))
     user = db.get(User, user_id)
-    if not user:
+    if not user or not user.is_active:
         return RedirectResponse(f"{frontend_base}/dashboard?linkedin_error=User+not+found")
 
     from ..models import Creator

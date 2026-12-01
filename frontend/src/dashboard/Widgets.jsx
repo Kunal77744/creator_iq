@@ -352,17 +352,17 @@ export function TopPosts({ posts: parentPosts }) {
 }
 
 // Tabbed donut chart breaking down audience demographics by Age, Gender, and Location.
-export function Audience({ followers, platform }) {
+export function Audience({ followers, platform, days = 30 }) {
   const [tab, setTab] = useState("Age");
   const [demo, setDemo] = useState(null);
 
-  // Load audience demographic segments for the selected platform.
+  // Load audience demographic segments for the selected platform and date range.
   useEffect(() => {
     const plat = !platform || platform === "All Platforms" ? "all" : platform.toLowerCase();
-    api.get(`/api/v1/analytics/audience?platform=${plat}&days=30`)
+    api.get(`/api/v1/analytics/audience?platform=${plat}&days=${days}`)
       .then((res) => setDemo(res.data?.demographics || null))
       .catch(() => setDemo(null));
-  }, [platform]);
+  }, [platform, days]);
 
   const tabMap = demo
     ? {
@@ -423,7 +423,7 @@ export function Revenue({ overview, days }) {
 
   const bars = (rev?.breakdown || []).map((b) => b.value);
   const max = bars.length > 0 ? Math.max(...bars, 1) : 1;
-  const total = rev?.summary?.total ?? (overview?.connected ? overview.est_revenue : null);
+  const total = rev?.summary?.total ?? (overview?.connected ? Math.round((overview.est_revenue || 0) * 83) : null);
 
   return (
     <article className="card">

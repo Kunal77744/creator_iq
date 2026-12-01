@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import AppLayout from "../components/AppLayout.jsx";
 import api, { errorMessage } from "../api";
+import { useDateRange } from "../dashboard/DateRangeContext.jsx";
 
 // ContentAnalytics page component for exploring post metrics and running AI deep-dives
 export default function ContentAnalytics() {
+  const { days } = useDateRange();
   const [posts, setPosts] = useState([]);
   const [perf, setPerf] = useState([]);
   const [platform, setPlatform] = useState("all");
@@ -17,9 +19,12 @@ export default function ContentAnalytics() {
   const [analyzingId, setAnalyzingId] = useState(null);
   const [err, setErr] = useState("");
 
-  // Fetch posts and 30-day performance series whenever the platform filter changes
+  // Fetch posts and performance series whenever platform or date range changes
   useEffect(() => {
-    const q = platform === "all" ? "" : `?platform=${platform}`;
+    setCmp(null);
+    const params = new URLSearchParams({ days: String(days) });
+    if (platform !== "all") params.set("platform", platform);
+    const q = `?${params.toString()}`;
     Promise.all([
       api.get(`/api/v1/analytics/posts${q}`),
       api.get(`/api/v1/analytics/content-performance${q}`),
@@ -31,11 +36,14 @@ export default function ContentAnalytics() {
         if (list.length >= 2) {
           setP1(String(list[0].post_id));
           setP2(String(list[1].post_id));
+        } else {
+          setP1("");
+          setP2("");
         }
         setPerf(r2.data?.Views || []);
       })
       .catch((e) => setErr(errorMessage(e)));
-  }, [platform]);
+  }, [platform, days]);
 
   // Compare two selected posts via the backend comparison endpoint
   async function runCompare() {

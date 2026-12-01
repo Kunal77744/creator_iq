@@ -19,7 +19,13 @@ export function AuthProvider({ children }) {
     api
       .get("/api/v1/auth/me")
       .then((res) => setUser(res.data))
-      .catch(() => localStorage.removeItem("creatoriq_token"))
+      .catch((err) => {
+        // Only clear the stored token on explicit 401/403 auth rejection, not transient cold-start/network errors.
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          localStorage.removeItem("creatoriq_token");
+        }
+      })
       .finally(() => setLoading(false));
   }, []);
 

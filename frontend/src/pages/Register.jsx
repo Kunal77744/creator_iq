@@ -5,12 +5,10 @@ import AuthLayout from "../components/AuthLayout.jsx";
 import { useAuth } from "../AuthContext.jsx";
 import { errorMessage } from "../api";
 
-// Selectable account role options displayed as radio cards
+// Selectable account role options matching backend SIGNUP_ROLES
 const ROLES = [
   { value: "creator", title: "Creator", text: "I make content" },
   { value: "agency", title: "Agency", text: "I manage creators" },
-  { value: "marketing_team", title: "Marketing Team", text: "I manage brand campaigns" },
-  { value: "admin", title: "Administrator", text: "I manage the platform" },
 ];
 
 // Register form component handling client-side validation and account creation

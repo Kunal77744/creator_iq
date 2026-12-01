@@ -30,7 +30,7 @@ export default function Sidebar({ role }) {
       </nav>
 
       {/* Upgrade prompt shown for creator/agency roles */}
-      {role === "creator" || role === "agency" && (
+      {(role === "creator" || role === "agency") && (
         <div className="sb-plan">
           <Icon name="crown" size={22} />
           <strong>Pro Plan</strong>
