@@ -21,8 +21,8 @@ api.interceptors.response.use(
     const url = err?.config?.url || "";
     if (status === 401 && !url.includes("/auth/login")) {
       localStorage.removeItem("creatoriq_token");
-      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-        window.location.assign("/login");
+      if (typeof window !== "undefined" && !window.location.hash.startsWith("#/login")) {
+        window.location.assign("/#/login");
       }
     }
     return Promise.reject(err);

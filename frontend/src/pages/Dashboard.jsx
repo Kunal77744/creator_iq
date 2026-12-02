@@ -57,15 +57,18 @@ function CreatorDashboard() {
 
   // Handle LinkedIn OAuth redirect callback query parameters
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const queryStr = window.location.hash.includes("?")
+      ? window.location.hash.split("?")[1]
+      : window.location.search.replace(/^\?/, "");
+    const params = new URLSearchParams(queryStr);
     if (params.get("linkedin_synced") === "true") {
       setSyncMsg({ ok: true, text: "LinkedIn profile connected successfully!" });
       setPlatform("LinkedIn");
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, window.location.pathname + "#/dashboard");
       load();
     } else if (params.get("linkedin_error")) {
       setSyncMsg({ ok: false, text: "LinkedIn: " + params.get("linkedin_error") });
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, window.location.pathname + "#/dashboard");
     }
   }, [load]);
 

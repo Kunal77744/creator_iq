@@ -109,7 +109,7 @@ def linkedin_callback(code: str, state: str, db: Session = Depends(get_db)):
     user_id = int(payload.get("sub", 0))
     user = db.get(User, user_id)
     if not user or not user.is_active:
-        return RedirectResponse(f"{frontend_base}/dashboard?linkedin_error=User+not+found")
+        return RedirectResponse(f"{frontend_base}/#/dashboard?linkedin_error=User+not+found")
 
     from ..models import Creator
     creator = db.scalar(select(Creator).where(Creator.user_id == user.user_id))
@@ -127,7 +127,7 @@ def linkedin_callback(code: str, state: str, db: Session = Depends(get_db)):
         userinfo = fetch_linkedin_userinfo(access_token)
         sync_linkedin_to_db(creator.creator_id, userinfo, access_token, expires_in, db)
     except Exception:
-        return RedirectResponse(f"{frontend_base}/dashboard?linkedin_error=oauth_failed")
+        return RedirectResponse(f"{frontend_base}/#/dashboard?linkedin_error=oauth_failed")
 
     # Redirect to frontend dashboard with success flag
-    return RedirectResponse(f"{frontend_base}/dashboard?linkedin_synced=true")
+    return RedirectResponse(f"{frontend_base}/#/dashboard?linkedin_synced=true")
