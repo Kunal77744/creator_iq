@@ -69,6 +69,8 @@
 .tone-blue { background: #e0edff; color: #2563eb; }
 .tone-purple { background: #efe6ff; color: #7c3aed; }
 .tone-amber { background: #fff1d6; color: #d97706; }
+.tone-teal { background: #ccfbf1; color: #0f766e; }
+.tone-green { background: #dcfce7; color: #15803d; }
 .kpi-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .kpi-main strong { font-size: 1.55rem; letter-spacing: -0.02em; }
 .delta { display: inline-flex; align-items: center; gap: 2px; background: #dcfce7; color: #15803d; font-weight: 700; font-size: 0.74rem; padding: 3px 7px; border-radius: 8px; }
@@ -122,12 +124,54 @@ tbody tr:last-child td { border-bottom: 0; }
 @media (max-width: 1050px) { .row-a, .row-b { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
   .dash { grid-template-columns: minmax(0, 1fr); }
-  .sb { display: none; }
-  .tb { padding: 12px 16px; }
+  .sb {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 260px;
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+  }
+  .sb.sb-open { transform: translateX(0); }
+  .sb-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 55;
+  }
+  .sb-close {
+    margin-left: auto;
+    border: 0;
+    background: transparent;
+    font-size: 1.1rem;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .tb-menu-btn { display: inline-grid; place-items: center; }
+  .tb { padding: 12px 14px; }
   .tb-search, .tb-name { display: none; }
   .tb-right { margin-left: auto; }
-  .dash-body { padding: 18px 16px 32px; }
+  .dash-body { padding: 18px 14px 32px; }
 }
+@media (min-width: 861px) {
+  .tb-menu-btn { display: none; }
+}
+.tb-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.skeleton {
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eceef6 25%, #f6f7fb 50%, #eceef6 75%);
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.2s infinite;
+}
+@keyframes skel-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.badge-verified { background: #dcfce7; color: #15803d; font-weight: 700; font-size: 0.74rem; padding: 3px 9px; border-radius: 999px; }
+.badge-pending { background: #fef3c7; color: #b45309; font-weight: 700; font-size: 0.74rem; padding: 3px 9px; border-radius: 999px; }
+.badge-demo { background: #ede9fe; color: #5b21b6; font-weight: 700; font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; }
 @media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tb-range { display: none; } }
 
 

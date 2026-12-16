@@ -96,10 +96,10 @@ def test_rag_index_and_retrieve_with_citations(client, h):
     assert len(body["citations"]) > 0
     assert "FastAPI" in body["citations"][0]["title"] or "views" in body["answer"]
 
-    # Superlative query ("highest views") should rank highest-views post first
+    # Ranking query via agent-chat uses explicit SQL analytics tool (not rag-query keyword routing)
     top_q = client.post(
-        "/api/v1/ai/rag-query",
-        json={"query": "Which video has the highest views?"},
+        "/api/v1/ai/agent-chat",
+        json={"message": "Which video has the highest views?"},
         headers=h["creator"],
     )
     assert top_q.status_code == 200

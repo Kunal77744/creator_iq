@@ -39,7 +39,15 @@ export default function AIDrawer({ open, onClose }) {
   }
 
   return (
-    <aside className="ai-drawer-backdrop" role="dialog" aria-label="AI Copilot Drawer">
+    <aside
+      className="ai-drawer-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="AI Copilot Drawer"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="ai-drawer">
         {/* Drawer header with agent badge and close button */}
         <header className="ai-drawer-head">
@@ -80,6 +88,7 @@ export default function AIDrawer({ open, onClose }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask CreatorIQ AI..."
+            aria-label="Ask CreatorIQ AI"
           />
           <button type="submit" className="btn-ai" disabled={busy}>
             {busy ? "..." : "Send"}

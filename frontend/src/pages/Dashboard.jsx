@@ -39,10 +39,12 @@ function CreatorDashboard() {
   const [syncMsg, setSyncMsg] = useState({ ok: true, text: "" });
   const [onboardPlatform, setOnboardPlatform] = useState("YouTube");
   const [onboardHandle, setOnboardHandle] = useState("");
+  const [pendingInvites, setPendingInvites] = useState([]);
+  const [pendingAgencyReqs, setPendingAgencyReqs] = useState([]);
 
   const plat = platform === "All Platforms" ? "all" : platform.toLowerCase();
 
-  // Fetch overview KPIs and top posts for the selected platform and date range
+  // Fetch overview KPIs, top posts, and pending invitations/agency requests
   const load = useCallback(() => {
     setLoadErr("");
     api.get(`/api/v1/analytics/overview?platform=${plat}&days=${days}`)
@@ -51,6 +53,12 @@ function CreatorDashboard() {
     api.get(`/api/v1/analytics/posts?sort_by=views&order=desc&platform=${plat}&days=${days}`)
       .then((res) => setPosts(res.data))
       .catch((e) => { setPosts([]); setLoadErr(errorMessage(e)); });
+    api.get("/api/v1/campaigns/invites/me")
+      .then((res) => setPendingInvites((res.data || []).filter((i) => i.status === "pending")))
+      .catch(() => setPendingInvites([]));
+    api.get("/api/v1/creators/me/agency-requests")
+      .then((res) => setPendingAgencyReqs((res.data || []).filter((r) => r.status === "requested")))
+      .catch(() => setPendingAgencyReqs([]));
   }, [plat, days]);
 
   useEffect(() => { load(); }, [load]);
@@ -72,46 +80,10 @@ function CreatorDashboard() {
     }
   }, [load]);
 
-  // Prompt for YouTube channel handle and sync channel data
-  const handleSync = async () => {
-    const h = window.prompt("Enter YouTube channel handle (e.g. @chaiaurcode) or channel ID (UC...):", overview?.channel_name || "");
-    if (!h) return;
-    setSyncing(true);
-    try {
-      const res = await api.post("/api/v1/analytics/youtube/sync", { channel_handle: h.trim() });
-      setSyncMsg({ ok: true, text: res.data.message });
-      load();
-    } catch (err) {
-      setSyncMsg({ ok: false, text: errorMessage(err) });
-    } finally {
-      setSyncing(false);
-      setTimeout(() => setSyncMsg({ ok: true, text: "" }), 8000);
-    }
-  };
-
-  // Prompt for Instagram username and sync profile data
-  const handleInstagramSync = async () => {
-    const u = window.prompt("Enter Instagram username (e.g. hiteshchoudharyofficial):", "hiteshchoudharyofficial");
-    if (!u) return;
-    setSyncing(true);
-    try {
-      const res = await api.post("/api/v1/analytics/instagram/sync", { username: u.trim() });
-      setSyncMsg({ ok: true, text: res.data.message });
-      load();
-    } catch (err) {
-      setSyncMsg({ ok: false, text: errorMessage(err) });
-    } finally {
-      setSyncing(false);
-      setTimeout(() => setSyncMsg({ ok: true, text: "" }), 8000);
-    }
-  };
-
   // Start LinkedIn OAuth login flow by redirecting to the provider's auth URL
   const handleLinkedInConnect = async () => {
-    const token = localStorage.getItem("creatoriq_token");
-    if (!token) return;
     try {
-      const res = await api.get(`/api/v1/auth/linkedin/login?token=${token}`);
+      const res = await api.get("/api/v1/auth/linkedin/login");
       if (res.data?.auth_url) {
         window.location.href = res.data.auth_url;
       }
@@ -151,10 +123,44 @@ function CreatorDashboard() {
     return <article className="card" style={{ padding: 24 }}><p className="muted">Loading your CreatorIQ workspace...</p></article>;
   }
 
+  const totalPending = pendingInvites.length + pendingAgencyReqs.length;
+  const pendingBanner = totalPending > 0 && (
+    <section
+      className="card"
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 12,
+        flexWrap: "wrap",
+        borderColor: "#8b5cf6",
+        background: "#f5f3ff",
+      }}
+    >
+      <div>
+        <strong>
+          {pendingInvites.length > 0 && `${pendingInvites.length} Pending Campaign Invite${pendingInvites.length > 1 ? "s" : ""}`}
+          {pendingInvites.length > 0 && pendingAgencyReqs.length > 0 && " • "}
+          {pendingAgencyReqs.length > 0 && `${pendingAgencyReqs.length} Agency Link Request${pendingAgencyReqs.length > 1 ? "s" : ""}`}
+        </strong>
+        <p className="muted" style={{ margin: "2px 0 0" }}>
+          {pendingInvites[0]?.campaign_title
+            ? `Latest: "${pendingInvites[0].campaign_title}" (₹${Number(pendingInvites[0].agreed_rate_inr || 0).toLocaleString()})`
+            : "Review and respond to incoming requests."}
+        </p>
+      </div>
+      <button type="button" className="btn-ai" onClick={() => navigate("/invitations")}>
+        Review Invitations
+      </button>
+    </section>
+  );
+
   // Show onboarding card when the creator has not connected any social platform yet
   if (overview && !overview.connected) {
     return (
-      <section className="card" style={{ padding: 28, maxWidth: 680, margin: "12px auto" }}>
+      <>
+        {pendingBanner}
+        <section className="card" style={{ padding: 28, maxWidth: 680, margin: "12px auto" }}>
         <span className="ai-badge">Getting Started</span>
         <h2 style={{ margin: "10px 0 6px" }}>Connect Your First Platform</h2>
         <p className="muted" style={{ marginBottom: 18 }}>
@@ -200,6 +206,7 @@ function CreatorDashboard() {
           </p>
         )}
       </section>
+      </>
     );
   }
 
@@ -249,6 +256,9 @@ function CreatorDashboard() {
         {syncMsg.text && <span className={"sample-pill " + (syncMsg.ok ? "live" : "")} style={syncMsg.ok ? {} : { background: "#fee2e2", color: "#b91c1c" }}>{syncMsg.ok ? "✓ " : "⚠ "}{syncMsg.text}</span>}
         {loadErr && <span className="sample-pill" style={{ background: "#fee2e2", color: "#b91c1c" }}>⚠ {loadErr}</span>}
       </p>
+
+      {/* Pending Campaign Invites & Agency Requests */}
+      {pendingBanner}
 
       {/* AI Growth Brief summary card */}
       <AIGrowthBrief onOpenCopilot={() => navigate("/ai-copilot")} />

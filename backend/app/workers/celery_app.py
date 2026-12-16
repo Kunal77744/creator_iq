@@ -22,6 +22,10 @@ celery_app.conf.update(
         "sync-youtube-channels-every-6h": {
             "task": "app.workers.tasks.sync_all_youtube_channels_task",
             "schedule": 6 * 60 * 60,
-        }
+        },
+        "reset-demo-accounts-daily": {
+            "task": "app.workers.tasks.reset_demo_accounts_task",
+            "schedule": 24 * 60 * 60,
+        },
     },
 )

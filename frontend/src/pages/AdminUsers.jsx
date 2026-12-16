@@ -57,16 +57,18 @@ export default function AdminUsers() {
       {/* Users table card */}
       <article className="card">
         {loading ? (
-          <p className="muted">Loading users...</p>
+          <div style={{ display: "grid", gap: 10 }}>
+            <div className="skeleton" style={{ width: "40%" }} />
+            <div className="skeleton" style={{ width: "90%" }} />
+          </div>
         ) : (
           <div className="table-wrap">
             <table className="users-table">
               <thead>
-                <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th></tr>
+                <tr><th>Name</th><th>Email</th><th>Role</th><th>Verified</th><th>Status</th><th>Joined</th></tr>
               </thead>
               <tbody>
                 {users.map((u) => {
-                  // Prevent the logged-in admin from modifying their own role or status
                   const self = u.user_id === me.user_id;
                   return (
                     <tr key={u.user_id}>
@@ -82,6 +84,16 @@ export default function AdminUsers() {
                         >
                           {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                         </select>
+                      </td>
+                      <td>
+                        <button
+                          className={"status " + (u.is_verified !== false ? "on" : "off")}
+                          disabled={self || busyId === u.user_id}
+                          onClick={() => update(u.user_id, { is_verified: !(u.is_verified !== false) })}
+                          aria-label={`${u.is_verified !== false ? "Unverify" : "Verify"} ${u.name}`}
+                        >
+                          {u.is_verified !== false ? "Verified" : "Pending"}
+                        </button>
                       </td>
                       <td>
                         <button

@@ -41,6 +41,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(50), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now(), onupdate=func.now()
@@ -103,7 +104,7 @@ class Agency(Base):
 
 
 class AgencyCreator(Base):
-    """Association table linking agencies to the creators they manage."""
+    """Consent-based association linking agencies to creators with visibility scopes."""
 
     __tablename__ = "agency_creators"
 
@@ -113,6 +114,10 @@ class AgencyCreator(Base):
     creator_id: Mapped[int] = mapped_column(
         ForeignKey("creators.creator_id", ondelete="CASCADE"), primary_key=True
     )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="requested", server_default="accepted")
+    visibility_scopes: Mapped[list[str] | None] = mapped_column(JSON)
+    requested_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime)
     added_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
 
@@ -167,9 +172,12 @@ class Post(Base):
     platform_post_id: Mapped[str] = mapped_column(String(255), nullable=False)
     content_type: Mapped[str | None] = mapped_column(String(50))  # video, reel, short
     caption: Mapped[str | None] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
+    transcript: Mapped[str | None] = mapped_column(Text)
     hashtags: Mapped[str | None] = mapped_column(Text)
     thumbnail_url: Mapped[str | None] = mapped_column(String(255))
     post_url: Mapped[str | None] = mapped_column(Text)
+    moderation_status: Mapped[str] = mapped_column(String(20), nullable=False, default="approved", server_default="approved")
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
     fetched_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
@@ -277,7 +285,139 @@ class ContentEmbedding(Base):
     )
     chunk_text: Mapped[str] = mapped_column(Text, nullable=False)
     metadata_json: Mapped[dict | None] = mapped_column(JSON)
+    embedding_model: Mapped[str] = mapped_column(
+        String(100), nullable=False, default="local-hash-384", server_default="local-hash-384"
+    )
     embedding: Mapped[list[float]] = mapped_column(Vector(384), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class AiIndexJob(Base):
+    """Background RAG indexing job status and error tracking."""
+
+    __tablename__ = "ai_index_jobs"
+
+    job_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued", server_default="queued")
+    embedding_model: Mapped[str | None] = mapped_column(String(100))
+    indexed_chunks: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class Campaign(Base):
+    """Brand/marketing campaign owned by a marketing_team user."""
+
+    __tablename__ = "campaigns"
+
+    campaign_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    marketing_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(150), nullable=False)
+    brief: Mapped[str] = mapped_column(Text, nullable=False)
+    budget_inr: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    start_date: Mapped[date | None] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
+    platforms: Mapped[list[str] | None] = mapped_column(JSON)
+    deliverables: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
+    moderation_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="approved", server_default="approved"
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class CampaignInvite(Base):
+    """Invitation from a marketing team to a creator (directly or via their agency)."""
+
+    __tablename__ = "campaign_invites"
+    __table_args__ = (UniqueConstraint("campaign_id", "creator_id", name="uq_campaign_creator_invite"),)
+
+    invite_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(
+        ForeignKey("campaigns.campaign_id", ondelete="CASCADE"), nullable=False
+    )
+    creator_id: Mapped[int] = mapped_column(
+        ForeignKey("creators.creator_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agency_id: Mapped[int | None] = mapped_column(
+        ForeignKey("agencies.agency_id", ondelete="SET NULL"), nullable=True
+    )
+    invited_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
+    )
+    agreed_rate_inr: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", server_default="pending")
+    note: Mapped[str | None] = mapped_column(Text)
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
+class CampaignPost(Base):
+    """Published creator post linked to a campaign for live performance attribution."""
+
+    __tablename__ = "campaign_posts"
+    __table_args__ = (UniqueConstraint("campaign_id", "post_id", name="uq_campaign_post"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(
+        ForeignKey("campaigns.campaign_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    post_id: Mapped[int] = mapped_column(
+        ForeignKey("posts.post_id", ondelete="CASCADE"), nullable=False
+    )
+    creator_id: Mapped[int] = mapped_column(
+        ForeignKey("creators.creator_id", ondelete="CASCADE"), nullable=False
+    )
+    submitted_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
+class CampaignPayout(Base):
+    """Payout record for a creator's campaign deliverable; marking paid creates a RevenueEntry."""
+
+    __tablename__ = "campaign_payouts"
+
+    payout_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(
+        ForeignKey("campaigns.campaign_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    creator_id: Mapped[int] = mapped_column(
+        ForeignKey("creators.creator_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    amount_inr: Mapped[float] = mapped_column(Float, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", server_default="pending")
+    revenue_entry_id: Mapped[int | None] = mapped_column(
+        ForeignKey("revenues.revenue_id", ondelete="SET NULL"), nullable=True
+    )
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
+class AuditLog(Base):
+    """Immutable audit trail for sensitive actions across roles."""
+
+    __tablename__ = "audit_logs"
+
+    log_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    actor_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
+    )
+    actor_role: Mapped[str | None] = mapped_column(String(50))
+    action: Mapped[str] = mapped_column(String(100), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    target_id: Mapped[str | None] = mapped_column(String(64))
+    metadata_json: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
 

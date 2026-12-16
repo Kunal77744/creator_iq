@@ -9,6 +9,7 @@ import { errorMessage } from "../api";
 const ROLES = [
   { value: "creator", title: "Creator", text: "I make content" },
   { value: "agency", title: "Agency", text: "I manage creators" },
+  { value: "marketing_team", title: "Marketing Team", text: "I run brand campaigns (admin-verified)" },
 ];
 
 // Register form component handling client-side validation and account creation

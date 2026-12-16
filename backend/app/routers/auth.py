@@ -7,11 +7,12 @@ from sqlalchemy.orm import Session
 
 from ..core.rate_limit import rate_limit
 from ..database import get_db
-from ..deps import get_current_user
+from ..deps import get_current_user, require_roles
 from ..models import Agency, Creator, User
-from ..roles import AGENCY, CREATOR, ROLE_LABELS
+from ..roles import AGENCY, CREATOR, MARKETING_TEAM, ROLE_LABELS
 from ..schemas import RegisterRequest, TokenOut, UserOut
 from ..security import create_access_token, hash_password, verify_password
+from ..services.audit import record_audit_log
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -25,27 +26,42 @@ def to_user_out(user: User) -> UserOut:
         role=user.role,
         role_label=ROLE_LABELS[user.role],
         is_active=user.is_active,
+        is_verified=bool(getattr(user, "is_verified", True)),
         created_at=user.created_at,
     )
 
 
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit("register", limit=15, window_seconds=60))])
 def register(data: RegisterRequest, db: Session = Depends(get_db)):
     """Register a new user account and create its matching Creator or Agency profile."""
-    # Reject duplicate email registrations (case-insensitive)
     email = data.email.lower()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="An account with this email already exists")
 
-    # Hash password and initialize role-specific profile
-    user = User(name=data.name, email=email, password_hash=hash_password(data.password), role=data.role)
-    # Every creator / agency account gets its (empty) profile row straight away.
+    # Marketing team public signups start unverified until an admin approves them
+    is_verified = data.role != MARKETING_TEAM
+    user = User(
+        name=data.name,
+        email=email,
+        password_hash=hash_password(data.password),
+        role=data.role,
+        is_verified=is_verified,
+    )
     if data.role == CREATOR:
         user.creator = Creator()
     elif data.role == AGENCY:
         user.agency = Agency()
 
     db.add(user)
+    db.flush()
+    record_audit_log(
+        db,
+        actor=user,
+        action="user.registered",
+        target_type="user",
+        target_id=user.user_id,
+        metadata={"role": user.role, "is_verified": is_verified},
+    )
     db.commit()
     db.refresh(user)
     return to_user_out(user)
@@ -86,29 +102,31 @@ from ..services.linkedin import (
 )
 
 @router.get("/linkedin/login")
-def linkedin_login(token: str):
-    """Initiates LinkedIn OAuth login for the authenticated creator."""
-    return {"auth_url": get_linkedin_login_url(state=token)}
+def linkedin_login(current_user: User = Depends(require_roles(CREATOR))):
+    """Initiates LinkedIn OAuth login using a short-lived opaque state nonce (never raw session JWT)."""
+    import secrets
+    from ..core.redis import cache_set
+
+    nonce = secrets.token_urlsafe(24)
+    cache_set(f"linkedin_oauth_state:{nonce}", {"user_id": current_user.user_id}, ttl_seconds=600)
+    return {"auth_url": get_linkedin_login_url(state=nonce)}
+
 
 @router.get("/linkedin/callback")
 def linkedin_callback(code: str, state: str, db: Session = Depends(get_db)):
-    """Receives OAuth code from LinkedIn, exchanges for token and stores account."""
+    """Receives OAuth code from LinkedIn, validates state nonce, and stores account."""
     from ..config import FRONTEND_ORIGIN
-    from ..security import decode_access_token
+    from ..core.redis import cache_delete, cache_get
 
-    # Validate the JWT passed in `state` to identify the returning user
     frontend_base = FRONTEND_ORIGIN.split(",")[0].strip().rstrip("/") or "http://localhost:5173"
-    try:
-        payload = decode_access_token(state)
-    except Exception:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid state token")
-    if not payload:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid state token")
+    state_data = cache_get(f"linkedin_oauth_state:{state}")
+    if not isinstance(state_data, dict) or not state_data.get("user_id"):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired OAuth state")
+    cache_delete(f"linkedin_oauth_state:{state}")
 
-    # Look up the user and ensure they have a Creator profile row
-    user_id = int(payload.get("sub", 0))
+    user_id = int(state_data["user_id"])
     user = db.get(User, user_id)
-    if not user or not user.is_active:
+    if not user or not user.is_active or user.role != CREATOR:
         return RedirectResponse(f"{frontend_base}/#/dashboard?linkedin_error=User+not+found")
 
     from ..models import Creator

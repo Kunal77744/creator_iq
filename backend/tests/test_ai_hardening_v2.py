@@ -71,11 +71,12 @@ def test_rag_superlative_finds_true_top_video_beyond_20_posts(client, h):
 
     client.post("/api/v1/ai/index", headers=h["creator"])
     r = client.post(
-        "/api/v1/ai/rag-query",
-        json={"query": "Which video has the highest views?"},
+        "/api/v1/ai/agent-chat",
+        json={"query": "Which video has the highest views?", "message": "Which video has the highest views?"},
         headers=h["creator"],
     )
     assert r.status_code == 200
+    assert "query_content_analytics_sql" in r.json()["tools_used"]
     cites = r.json()["citations"]
     assert len(cites) > 0
     assert cites[0]["views"] == 9_999_999

@@ -1,22 +1,52 @@
-// Global top navigation bar with search, date-range selector, AI trigger, notifications, and logout.
+// Global top navigation bar with mobile menu button, quick jump, date-range selector, AI trigger, and logout.
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "./Icons";
 import { useDateRange } from "./DateRangeContext";
+import { NAV_BY_ROLE } from "./data";
 
-// Renders the sticky topbar and derives user avatar initials from the user's name.
-export default function Topbar({ user, onLogout, onOpenAI }) {
+export default function Topbar({ user, onLogout, onOpenAI, onOpenMenu }) {
   const navigate = useNavigate();
   const { days, setDays } = useDateRange();
+  const [search, setSearch] = useState("");
   const initials = user.name.split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const q = search.trim().toLowerCase();
+    if (!q) return;
+    const navItems = NAV_BY_ROLE[user.role] || NAV_BY_ROLE.creator;
+    const match = navItems.find((item) => item.label.toLowerCase().includes(q));
+    if (match) {
+      navigate(match.to);
+      setSearch("");
+    }
+  };
+
   return (
     <header className="tb">
-      {/* Global search input */}
-      <label className="tb-search">
-        <Icon name="search" />
-        <input type="search" placeholder="Search content, analytics, reports..." aria-label="Search" />
-      </label>
+      <div className="tb-left">
+        <button
+          type="button"
+          className="icon-btn tb-menu-btn"
+          onClick={onOpenMenu}
+          aria-label="Open navigation menu"
+        >
+          ☰
+        </button>
 
-      {/* Right-aligned controls: date range, AI button, notifications, user profile, logout */}
+        <form className="tb-search" onSubmit={handleSearchSubmit}>
+          <Icon name="search" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Jump to page (e.g. Campaigns, Revenue)..."
+            aria-label="Jump to page"
+          />
+        </form>
+      </div>
+
       <div className="tb-right">
         <label className="tb-range">
           <Icon name="calendar" />
@@ -33,9 +63,8 @@ export default function Topbar({ user, onLogout, onOpenAI }) {
           </button>
         )}
 
-        <button className="icon-btn" aria-label="Notifications" onClick={() => navigate("/notifications")}>
+        <button type="button" className="icon-btn" aria-label="Notifications" onClick={() => navigate("/notifications")}>
           <Icon name="bell" />
-          <span className="dot" />
         </button>
 
         <div className="tb-user">
@@ -46,7 +75,7 @@ export default function Topbar({ user, onLogout, onOpenAI }) {
           </span>
         </div>
 
-        <button className="icon-btn" onClick={onLogout} aria-label="Log out" title="Log out">
+        <button type="button" className="icon-btn" onClick={onLogout} aria-label="Log out" title="Log out">
           <Icon name="logout" />
         </button>
       </div>

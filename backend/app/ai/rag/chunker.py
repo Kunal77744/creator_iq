@@ -1,8 +1,8 @@
-"""Text chunking helper for splitting creator content before embedding."""
+"""Text chunking helper for splitting long creator documents at word boundaries."""
 
 
-def chunk_text(text: str, chunk_size: int = 400, overlap: int = 50) -> list[str]:
-    """Split text into overlapping character chunks preserving word boundaries where possible."""
+def chunk_text(text: str, chunk_size: int = 600, overlap: int = 80) -> list[str]:
+    """Split text into overlapping chunks only when it exceeds chunk_size, preserving word boundaries."""
     cleaned = " ".join((text or "").split())
     if not cleaned:
         return []
@@ -11,11 +11,17 @@ def chunk_text(text: str, chunk_size: int = 400, overlap: int = 50) -> list[str]
 
     chunks: list[str] = []
     start = 0
-    step = max(1, chunk_size - overlap)
-    while start < len(cleaned):
-        end = start + chunk_size
-        chunks.append(cleaned[start:end].strip())
-        if end >= len(cleaned):
+    n = len(cleaned)
+    while start < n:
+        end = min(n, start + chunk_size)
+        if end < n:
+            space_idx = cleaned.rfind(" ", start + max(1, chunk_size // 2), end)
+            if space_idx > start:
+                end = space_idx
+        piece = cleaned[start:end].strip()
+        if piece:
+            chunks.append(piece)
+        if end >= n:
             break
-        start += step
+        start = max(start + 1, end - overlap)
     return chunks

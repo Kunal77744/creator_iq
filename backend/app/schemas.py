@@ -59,6 +59,7 @@ class UserOut(BaseModel):
     role: str
     role_label: str
     is_active: bool
+    is_verified: bool = True
     created_at: UTCDatetime
 
 
@@ -184,7 +185,8 @@ class DeactivateRequest(BaseModel):
 
 # ---------- admin ----------
 class AdminUserUpdate(BaseModel):
-    """Admin payload for updating a user's role or active status."""
+    """Admin payload for updating a user's role, active status, or verification status."""
 
     role: Literal[ALL_ROLES] | None = None
     is_active: bool | None = None
+    is_verified: bool | None = None

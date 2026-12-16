@@ -60,8 +60,6 @@ def _seed_if_empty(user: User, db: Session) -> None:
 @router.get("")
 def list_revenue(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """List all revenue entries for the current user with totals and source breakdown."""
-    # Seed demo entries if applicable and query all entries newest-first
-    _seed_if_empty(current_user, db)
     rows = db.scalars(
         select(RevenueEntry)
         .where(RevenueEntry.user_id == current_user.user_id)

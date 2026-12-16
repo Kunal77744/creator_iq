@@ -13,5 +13,5 @@ ROLE_LABELS = {
 }
 ALL_ROLES = tuple(ROLE_LABELS)
 
-# Roles a person may pick at signup (creator and agency for public registration)
-SIGNUP_ROLES = (CREATOR, AGENCY)
+# Roles a person may pick at signup (admin is never self-registered; marketing_team starts unverified)
+SIGNUP_ROLES = (CREATOR, AGENCY, MARKETING_TEAM)

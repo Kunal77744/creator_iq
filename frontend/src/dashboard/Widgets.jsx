@@ -99,33 +99,33 @@ export function FollowerGrowth({ platform, days }) {
       </div>
       {loading ? <p className="muted" style={{ padding: 16 }}>Loading…</p>
         : !connected || history.length === 0 ? <p className="muted" style={{ padding: 16 }}>No follower history for this platform / range yet.</p>
-        : (
-          <>
-            {live && few && <p className="muted" style={{ padding: "0 4px 8px", fontSize: "0.8rem" }}>Real history builds up one point per day (auto-sync). Check back after a few days.</p>}
-            <div className="chart" style={{ height: 260 }}>
-              <ResponsiveContainer>
-                <AreaChart data={history} margin={{ top: 12, right: 16, left: -6, bottom: 4 }}>
-                  <defs>
-                    <linearGradient id="fg-sub" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={themeColor} stopOpacity={0.28} />
-                      <stop offset="95%" stopColor={themeColor} stopOpacity={0.01} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line)" opacity={0.6} />
-                  <XAxis dataKey="d" tick={AXIS} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={32} />
-                  <YAxis tick={AXIS} axisLine={false} tickLine={false} tickFormatter={k} width={52} domain={["dataMin - 100", "dataMax + 100"]} allowDecimals={false} />
-                  <Tooltip
-                    cursor={{ stroke: themeColor, strokeWidth: 1.5, strokeDasharray: "4 4" }}
-                    formatter={(v) => [Number(v).toLocaleString() + (isIg ? " followers" : isLi ? " connections" : isAll ? " total followers" : " subscribers"), isIg ? "Instagram" : isLi ? "LinkedIn" : isAll ? "All Platforms" : "YouTube"]}
-                    contentStyle={{ borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface)", padding: "10px 14px", boxShadow: "0 4px 14px rgba(0,0,0,0.08)" }}
-                  />
-                  <Area type="monotone" dataKey="Subscribers" stroke={themeColor} strokeWidth={2.5}
-                    fill="url(#fg-sub)" dot={false} activeDot={{ r: 5, stroke: themeColor, strokeWidth: 2, fill: "#fff" }} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </>
-        )}
+          : (
+            <>
+              {live && few && <p className="muted" style={{ padding: "0 4px 8px", fontSize: "0.8rem" }}>Real history builds up one point per day (auto-sync). Check back after a few days.</p>}
+              <div className="chart" style={{ height: 260 }}>
+                <ResponsiveContainer>
+                  <AreaChart data={history} margin={{ top: 12, right: 16, left: -6, bottom: 4 }}>
+                    <defs>
+                      <linearGradient id="fg-sub" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={themeColor} stopOpacity={0.28} />
+                        <stop offset="95%" stopColor={themeColor} stopOpacity={0.01} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line)" opacity={0.6} />
+                    <XAxis dataKey="d" tick={AXIS} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={32} />
+                    <YAxis tick={AXIS} axisLine={false} tickLine={false} tickFormatter={k} width={52} domain={["dataMin - 100", "dataMax + 100"]} allowDecimals={false} />
+                    <Tooltip
+                      cursor={{ stroke: themeColor, strokeWidth: 1.5, strokeDasharray: "4 4" }}
+                      formatter={(v) => [Number(v).toLocaleString() + (isIg ? " followers" : isLi ? " connections" : isAll ? " total followers" : " subscribers"), isIg ? "Instagram" : isLi ? "LinkedIn" : isAll ? "All Platforms" : "YouTube"]}
+                      contentStyle={{ borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface)", padding: "10px 14px", boxShadow: "0 4px 14px rgba(0,0,0,0.08)" }}
+                    />
+                    <Area type="monotone" dataKey="Subscribers" stroke={themeColor} strokeWidth={2.5}
+                      fill="url(#fg-sub)" dot={false} activeDot={{ r: 5, stroke: themeColor, strokeWidth: 2, fill: "#fff" }} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </>
+          )}
     </article>
   );
 }
@@ -140,7 +140,7 @@ export function ContentPerformance({ platform, days }) {
   useEffect(() => {
     api.get(`/api/v1/analytics/content-performance?platform=${plat}&days=${days}`)
       .then((res) => setPerfData(res.data))
-      .catch((err) => { console.error("Error loading content performance:", err); setPerfData({}); });
+      .catch(() => setPerfData({}));
   }, [plat, days]);
 
   const dataMap = perfData && Object.keys(perfData).length ? perfData : { Views: [], Likes: [], Comments: [], Shares: [] };
@@ -214,7 +214,7 @@ export function TopPosts({ posts: parentPosts }) {
           setSelectedB(res.data[1].post_id);
         }
       })
-      .catch((err) => console.error(err));
+      .catch(() => {});
   }, [parentPosts]);
 
   // Fetch comparison summary when the comparison panel is open and two distinct posts are chosen.
@@ -222,7 +222,7 @@ export function TopPosts({ posts: parentPosts }) {
     if (showCompare && selectedA && selectedB && selectedA !== selectedB) {
       api.get(`/api/v1/analytics/posts/compare?post_ids=${selectedA},${selectedB}`)
         .then((res) => setCompData(res.data))
-        .catch((e) => console.error(e));
+        .catch(() => {});
     }
   }, [showCompare, selectedA, selectedB]);
 
@@ -366,10 +366,10 @@ export function Audience({ followers, platform, days = 30 }) {
 
   const tabMap = demo
     ? {
-        Age: (demo.age_brackets || []).map(([name, value]) => ({ name, value })),
-        Gender: (demo.gender || []).map((g) => ({ name: g.name, value: g.value })),
-        Location: (demo.top_locations || []).map(([name, value]) => ({ name, value })),
-      }
+      Age: (demo.age_brackets || []).map(([name, value]) => ({ name, value })),
+      Gender: (demo.gender || []).map((g) => ({ name: g.name, value: g.value })),
+      Location: (demo.top_locations || []).map(([name, value]) => ({ name, value })),
+    }
     : { Age: [], Gender: [], Location: [] };
 
   const tabs = Object.keys(tabMap);

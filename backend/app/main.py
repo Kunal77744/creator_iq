@@ -1,49 +1,31 @@
-"""FastAPI application entry point, router registration, CORS setup, and health check."""
-import asyncio
-import logging
+"""FastAPI application entry point, structured logging, request IDs, CORS, and health/readiness checks."""
 from contextlib import asynccontextmanager
+import logging
+import time
+import uuid
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select, text
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
-from .config import FRONTEND_ORIGIN, SEED_DEMO_USERS, SYNC_INTERVAL_MINUTES, YOUTUBE_API_KEY
+from .config import FRONTEND_ORIGIN, SEED_DEMO_USERS
 from .core.redis import redis_ping
 from .database import SessionLocal
-from .routers import account, admin, agencies, ai, analytics, auth, creators, notifications, reports, revenue
+from .routers import account, admin, agencies, ai, analytics, auth, campaigns, creators, notifications, reports, revenue
 from .seed import seed_demo_users
-from .models import SocialAccount
-from .services.youtube import sync_youtube_channel_to_db
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
 log = logging.getLogger("creatoriq")
-
-
-def _resync_all() -> None:
-    """Re-sync every live YouTube account -> stores today's follower snapshot (real growth history)."""
-    with SessionLocal() as db:
-        accounts = db.scalars(select(SocialAccount).where(
-            SocialAccount.platform == "youtube", SocialAccount.is_live.is_(True))).all()
-        for acc in accounts:
-            try:
-                sync_youtube_channel_to_db(db, acc.creator_id, acc.username or acc.platform_user_id)
-            except Exception as e:  # keep the loop alive
-                db.rollback()
-                log.warning("Auto-sync failed for %s: %s", acc.username, e)
-
-
-async def _sync_loop() -> None:
-    """Periodically run YouTube channel re-syncs in a background thread."""
-    while True:
-        await asyncio.sleep(SYNC_INTERVAL_MINUTES * 60)
-        await asyncio.to_thread(_resync_all)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handle application startup tasks such as optional demo user seeding."""
-    # Tables are managed strictly by Alembic migrations (`alembic upgrade head`).
-    # Scheduled YouTube sync is handled by Celery Beat + Worker (`app.workers.tasks`).
     if SEED_DEMO_USERS:
         try:
             with SessionLocal() as db:
@@ -53,9 +35,8 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="CreatorIQ API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="CreatorIQ API", version="0.3.0", lifespan=lifespan)
 
-# Configure CORS for the configured frontend origin(s)
 _allowed_origins = [o.strip() for o in FRONTEND_ORIGIN.split(",") if o.strip()] or ["http://localhost:5173"]
 app.add_middleware(
     CORSMiddleware,
@@ -65,11 +46,42 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount all feature routers under /api/v1 (and /api for backwards compatibility)
+
+@app.middleware("http")
+async def request_id_and_logging_middleware(request: Request, call_next):
+    """Attach a unique X-Request-ID header and log structured request timing."""
+    req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    request.state.request_id = req_id
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - start) * 1000, 1)
+    response.headers["X-Request-ID"] = req_id
+    log.info(
+        "request_id=%s method=%s path=%s status=%s duration_ms=%s",
+        req_id,
+        request.method,
+        request.url.path,
+        response.status_code,
+        elapsed_ms,
+    )
+    return response
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    """Return a clean JSON error with request_id without leaking internal stack traces."""
+    req_id = getattr(request.state, "request_id", "unknown")
+    log.exception("Unhandled error request_id=%s path=%s", req_id, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Internal server error", "request_id": req_id},
+    )
+
+
 v1_router = APIRouter(prefix="/api/v1")
 legacy_router = APIRouter(prefix="/api", include_in_schema=False)
 
-for r in (auth, account, creators, agencies, admin, analytics, revenue, notifications, reports, ai):
+for r in (auth, account, creators, agencies, admin, analytics, campaigns, revenue, notifications, reports, ai):
     v1_router.include_router(r.router)
     legacy_router.include_router(r.router)
 
@@ -94,3 +106,17 @@ def health():
         "database": "ok" if db_ok else "error",
         "redis": "ok" if redis_ok else "error",
     }
+
+
+@app.get("/api/v1/ready", tags=["Health"])
+def readiness():
+    """Kubernetes/load-balancer readiness probe: returns 503 if PostgreSQL is unreachable."""
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        return {"ready": True, "database": "ok"}
+    except Exception:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"ready": False, "database": "error"},
+        )

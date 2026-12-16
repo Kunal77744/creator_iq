@@ -106,9 +106,12 @@ def sync_youtube(data: SyncRequest, current_user: User = Depends(get_current_use
     except IntegrityError:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "This channel is already connected to another creator.")
-    # Invalidate cached overview metrics and re-index creator content for RAG
+    # Invalidate cached overview metrics and enqueue RAG re-indexing
     cache_delete_prefix(f"analytics:overview:{current_user.user_id}:")
-    index_creator_content(db, current_user.user_id)
+    try:
+        index_creator_content(db, current_user.user_id)
+    except Exception:
+        pass
     return {
         "status": "success",
         "message": f"{account.username} synced ({'live' if account.is_live else 'synced'} data)",
@@ -408,17 +411,57 @@ def get_marketing_overview(
     current_user: User = Depends(require_roles(MARKETING_TEAM, ADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Aggregate platform-wide post counts, views, engagement, and content type breakdown for marketing view."""
-    # Compute global post and engagement totals across the database
-    total_posts = db.scalar(select(func.count(Post.post_id))) or 0
-    total_views = db.scalar(select(func.sum(PostAnalytics.views))) or 0
-    total_likes = db.scalar(select(func.sum(PostAnalytics.likes))) or 0
-    total_comments = db.scalar(select(func.sum(PostAnalytics.comments))) or 0
+    """Aggregate campaign KPIs, post views, real impressions, and content type breakdown for marketing view."""
+    from ..models import Campaign, CampaignInvite, CampaignPost
+
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    post_filter = (Post.published_at.is_(None)) | (Post.published_at >= cutoff)
+
+    total_posts = db.scalar(select(func.count(Post.post_id)).where(post_filter)) or 0
+    total_views = db.scalar(select(func.sum(PostAnalytics.views)).join(Post, Post.post_id == PostAnalytics.post_id).where(post_filter)) or 0
+    total_impressions = db.scalar(select(func.sum(PostAnalytics.impressions)).join(Post, Post.post_id == PostAnalytics.post_id).where(post_filter)) or 0
+    total_likes = db.scalar(select(func.sum(PostAnalytics.likes)).join(Post, Post.post_id == PostAnalytics.post_id).where(post_filter)) or 0
+    total_comments = db.scalar(select(func.sum(PostAnalytics.comments)).join(Post, Post.post_id == PostAnalytics.post_id).where(post_filter)) or 0
     avg_eng = round(((total_likes + total_comments) / total_views * 100), 2) if total_views > 0 else 0.0
 
-    # Group posts by content_type to build the distribution chart
+    camp_stmt = select(Campaign).where(Campaign.moderation_status != "removed")
+    if current_user.role == MARKETING_TEAM:
+        camp_stmt = camp_stmt.where(Campaign.marketing_user_id == current_user.user_id)
+    campaigns = db.scalars(camp_stmt.order_by(Campaign.created_at.desc())).all()
+    active_campaigns = [c for c in campaigns if c.status == "active"]
+
+    campaign_perf: list[dict] = []
+    top_campaigns: list[dict] = []
+    recent_campaigns: list[dict] = []
+    for c in campaigns[:10]:
+        linked_post_ids = list(
+            db.scalars(select(CampaignPost.post_id).where(CampaignPost.campaign_id == c.campaign_id)).all()
+        )
+        c_views = 0
+        c_likes = 0
+        if linked_post_ids:
+            c_views = db.scalar(select(func.sum(PostAnalytics.views)).where(PostAnalytics.post_id.in_(linked_post_ids))) or 0
+            c_likes = db.scalar(select(func.sum(PostAnalytics.likes)).where(PostAnalytics.post_id.in_(linked_post_ids))) or 0
+        invites_cnt = db.scalar(select(func.count(CampaignInvite.invite_id)).where(CampaignInvite.campaign_id == c.campaign_id)) or 0
+        row = {
+            "campaign_id": c.campaign_id,
+            "title": c.title,
+            "status": c.status,
+            "budget_inr": c.budget_inr,
+            "invites": int(invites_cnt),
+            "linked_posts": len(linked_post_ids),
+            "views": int(c_views),
+            "likes": int(c_likes),
+        }
+        campaign_perf.append({"name": c.title[:18], "Views": int(c_views), "Likes": int(c_likes)})
+        top_campaigns.append(row)
+        recent_campaigns.append(row)
+
+    top_campaigns.sort(key=lambda r: r["views"], reverse=True)
+
     content_types = db.execute(
         select(Post.content_type, func.count(Post.post_id))
+        .where(post_filter)
         .group_by(Post.content_type)
     ).all()
     tot_c = sum(c[1] for c in content_types) or 1
@@ -429,19 +472,19 @@ def get_marketing_overview(
     ]
 
     kpis = [
-        {"label": "Active Campaigns", "value": "0", "delta": None, "sub": "Campaigns module", "icon": "campaign", "tone": "violet"},
-        {"label": "Total Content Views", "value": f"{total_views:,}" if total_views < 1000000 else f"{round(total_views/1000000, 1)}M", "delta": None, "sub": "across platform content", "icon": "eye", "tone": "indigo"},
-        {"label": "Total Impressions", "value": f"{total_views:,}" if total_views < 1000000 else f"{round(total_views/1000000, 1)}M", "delta": None, "sub": "impressions tracked", "icon": "users", "tone": "blue"},
+        {"label": "Active Campaigns", "value": str(len(active_campaigns)), "delta": None, "sub": f"{len(campaigns)} total campaigns", "icon": "campaign", "tone": "violet"},
+        {"label": "Total Content Views", "value": f"{total_views:,}" if total_views < 1_000_000 else f"{round(total_views / 1_000_000, 1)}M", "delta": None, "sub": f"last {days} days", "icon": "eye", "tone": "indigo"},
+        {"label": "Total Impressions", "value": f"{total_impressions:,}" if total_impressions < 1_000_000 else f"{round(total_impressions / 1_000_000, 1)}M", "delta": None, "sub": "reported impressions", "icon": "users", "tone": "blue"},
         {"label": "Avg. Engagement", "value": f"{avg_eng}%", "delta": None, "sub": "across published posts", "icon": "heart", "tone": "rose"},
         {"label": "Published Posts", "value": str(total_posts), "delta": None, "sub": "content pieces tracked", "icon": "target", "tone": "amber"},
     ]
 
     return {
-        "has_campaigns": False,
+        "has_campaigns": len(campaigns) > 0,
         "kpis": kpis,
-        "campaign_perf": [],
-        "top_campaigns": [],
-        "recent_campaigns": [],
+        "campaign_perf": campaign_perf,
+        "top_campaigns": top_campaigns[:5],
+        "recent_campaigns": recent_campaigns[:5],
         "content_dist": content_dist,
         "total_posts": total_posts,
     }

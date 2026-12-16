@@ -38,10 +38,12 @@ def test_registration_invalid_or_missing_fields(client):
     assert register(client, role="nonsense").status_code == 422
 
 
-def test_cannot_register_as_admin_or_marketing(client):
-    """Verify privileged roles cannot be self-assigned during public registration."""
+def test_cannot_register_as_admin_and_marketing_starts_unverified(client):
+    """Verify admin cannot be self-registered, while marketing_team starts unverified."""
     assert register(client, role="admin").status_code == 422
-    assert register(client, role="marketing_team").status_code == 422
+    mk = register(client, email="mk_signup@example.com", role="marketing_team")
+    assert mk.status_code == 201
+    assert mk.json()["is_verified"] is False
 
 
 # ---------- login ----------
@@ -217,12 +219,29 @@ def test_agency_cannot_access_another_agency(client, h):
 
 
 def test_agency_manages_its_creators(client, h):
-    """Verify agencies can list, link, and unlink creators, with proper error codes."""
+    """Verify consent-based agency link request -> creator accept -> agency access -> remove."""
     assert len(client.get("/api/agencies/me/creators", headers=h["agency"]).json()) == 1
     register(client, email="c9@example.com", name="Nine")
-    cid = client.get("/api/creators/me", headers=auth(client, "c9@example.com", "Pass1234")).json()["creator_id"]
-    assert client.post("/api/agencies/me/creators", json={"creator_id": cid}, headers=h["agency"]).status_code == 201
+    c9_h = auth(client, "c9@example.com", "Pass1234")
+    cid = client.get("/api/creators/me", headers=c9_h).json()["creator_id"]
+    aid = client.get("/api/agencies/me", headers=h["agency"]).json()["agency_id"]
+
+    # Request is created as pending; agency cannot read creator profile until accepted
+    req = client.post("/api/agencies/me/creators", json={"creator_id": cid}, headers=h["agency"])
+    assert req.status_code == 201
+    assert req.json()["status"] == "requested"
+    assert client.get(f"/api/creators/{cid}", headers=h["agency"]).status_code == 403
     assert client.post("/api/agencies/me/creators", json={"creator_id": cid}, headers=h["agency"]).status_code == 409
+
+    # Creator accepts the request -> agency can now read creator profile
+    acc = client.post(
+        f"/api/creators/me/agency-requests/{aid}/respond",
+        json={"action": "accept", "visibility_scopes": ["analytics", "campaigns", "revenue"]},
+        headers=c9_h,
+    )
+    assert acc.status_code == 200
+    assert client.get(f"/api/creators/{cid}", headers=h["agency"]).status_code == 200
+
     assert client.post("/api/agencies/me/creators", json={"creator_id": 9999}, headers=h["agency"]).status_code == 404
     assert client.delete(f"/api/agencies/me/creators/{cid}", headers=h["agency"]).status_code == 204
     assert client.delete(f"/api/agencies/me/creators/{cid}", headers=h["agency"]).status_code == 404

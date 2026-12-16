@@ -32,7 +32,6 @@ def _seed_if_empty(user: User, db: Session) -> None:
 @router.get("")
 def list_notifications(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Return all notifications for the current user along with the unread count."""
-    _seed_if_empty(current_user, db)
     rows = db.scalars(
         select(Notification)
         .where(Notification.user_id == current_user.user_id)
