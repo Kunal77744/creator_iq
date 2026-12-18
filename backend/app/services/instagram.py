@@ -1,7 +1,7 @@
 """Instagram live profile and analytics service using RapidAPI.
 Fetches live followers, media count, bio, and latest posts for any public Instagram creator handle.
 """
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 import json
 import logging
 import urllib.parse
@@ -80,7 +80,7 @@ def sync_instagram_to_db(creator_id: int, username: str, db: Session) -> dict:
     pk = str(raw.get("pk") or raw.get("id") or uname)
     followers = int(raw.get("follower_count") or 0)
     media_count = int(raw.get("media_count") or 0)
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
 
     # Migration 0005 scopes social_accounts uniqueness per creator, so do not delete other creators' accounts.
 
