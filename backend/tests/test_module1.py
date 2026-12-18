@@ -257,21 +257,33 @@ def test_update_own_name(client, h):
     assert client.patch("/api/account/me", json={"name": "New Name"}).status_code == 401
 
 
-def test_change_password(client, h):
-    """Verify password changes validate current/new passwords and update login credentials."""
+def test_demo_account_password_change_blocked(client, h):
+    """Demo accounts are protected: password changes are rejected with 403."""
     body = {"current_password": "Demo@1234", "new_password": "Better5678"}
-    assert client.post("/api/account/change-password", json={**body, "current_password": "wrong"}, headers=h["creator"]).status_code == 400
-    assert client.post("/api/account/change-password", json={**body, "new_password": "weak"}, headers=h["creator"]).status_code == 422
-    assert client.post("/api/account/change-password", json={**body, "new_password": "Demo@1234"}, headers=h["creator"]).status_code == 400
-    assert client.post("/api/account/change-password", json=body, headers=h["creator"]).status_code == 204
-    assert login(client, "creator@creatoriq.com", "Demo@1234").status_code == 401
-    assert login(client, "creator@creatoriq.com", "Better5678").status_code == 200
+    assert client.post("/api/account/change-password", json=body, headers=h["creator"]).status_code == 403
+
+
+def test_change_password(client):
+    """Verify password changes validate current/new passwords and update login credentials."""
+    assert register(client, email="pwd@example.com", password="Pass1234").status_code == 201
+    hdr = auth(client, "pwd@example.com", "Pass1234")
+    body = {"current_password": "Pass1234", "new_password": "Better5678"}
+    assert client.post("/api/account/change-password", json={**body, "current_password": "wrong"}, headers=hdr).status_code == 400
+    assert client.post("/api/account/change-password", json={**body, "new_password": "weak"}, headers=hdr).status_code == 422
+    assert client.post("/api/account/change-password", json={**body, "new_password": "Pass1234"}, headers=hdr).status_code == 400
+    assert client.post("/api/account/change-password", json=body, headers=hdr).status_code == 204
+    assert login(client, "pwd@example.com", "Pass1234").status_code == 401
+    assert login(client, "pwd@example.com", "Better5678").status_code == 200
 
 
 def test_deactivate_account(client, h):
-    """Verify account deactivation invalidates tokens, blocks login, and prevents admin self-deactivation."""
-    assert client.post("/api/account/deactivate", json={"password": "wrong"}, headers=h["creator"]).status_code == 400
-    assert client.post("/api/account/deactivate", json={"password": "Demo@1234"}, headers=h["creator"]).status_code == 204
-    assert client.get("/api/auth/me", headers=h["creator"]).status_code == 401  # old token stops working
-    assert login(client, "creator@creatoriq.com").status_code == 403
-    assert client.post("/api/account/deactivate", json={"password": "Demo@1234"}, headers=h["admin"]).status_code == 400
+    """Verify deactivation invalidates tokens and blocks login; demo and admin accounts are protected."""
+    assert register(client, email="bye@example.com", password="Pass1234").status_code == 201
+    hdr = auth(client, "bye@example.com", "Pass1234")
+    assert client.post("/api/account/deactivate", json={"password": "wrong"}, headers=hdr).status_code == 400
+    assert client.post("/api/account/deactivate", json={"password": "Pass1234"}, headers=hdr).status_code == 204
+    assert client.get("/api/auth/me", headers=hdr).status_code == 401  # old token stops working
+    assert login(client, "bye@example.com", "Pass1234").status_code == 403
+    # Demo accounts (including the demo admin) cannot be deactivated
+    assert client.post("/api/account/deactivate", json={"password": "Demo@1234"}, headers=h["creator"]).status_code == 403
+    assert client.post("/api/account/deactivate", json={"password": "Demo@1234"}, headers=h["admin"]).status_code == 403

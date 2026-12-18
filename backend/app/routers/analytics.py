@@ -1,6 +1,6 @@
 """Analytics and content endpoints for YouTube/Instagram sync, overview KPIs, posts, audience, and marketing."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -10,7 +10,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..ai.rag.ingestion import index_creator_content
-from ..config import YOUTUBE_API_KEY
 from ..core.redis import cache_delete_prefix, cache_get, cache_set
 from ..database import get_db
 from ..deps import get_current_user, require_roles
@@ -164,7 +163,6 @@ def get_analytics_overview(
     creator = _get_or_create_creator(current_user, db)
     _ensure_demo_data(creator, db)
     accounts = _accounts(creator, db, platform)
-    platform_of = {a.account_id: a.platform for a in accounts}
 
     posts = _posts(db, accounts, days)
     # Sum engagement metrics across posts in the selected date range
@@ -320,7 +318,7 @@ def get_content_performance(
         label = target_date.strftime("%d %b")
 
         v = sum(p.analytics.views for p in day_posts if p.analytics)
-        l = sum(p.analytics.likes for p in day_posts if p.analytics)
+        likes = sum(p.analytics.likes for p in day_posts if p.analytics)
         c = sum(p.analytics.comments for p in day_posts if p.analytics)
         s = sum(p.analytics.shares for p in day_posts if p.analytics)
 
@@ -330,7 +328,7 @@ def get_content_performance(
             title = "No uploads on this date"
 
         out["Views"].append({"day": label, "value": v, "title": title, "count": len(day_posts)})
-        out["Likes"].append({"day": label, "value": l, "title": title, "count": len(day_posts)})
+        out["Likes"].append({"day": label, "value": likes, "title": title, "count": len(day_posts)})
         out["Comments"].append({"day": label, "value": c, "title": title, "count": len(day_posts)})
         out["Shares"].append({"day": label, "value": s, "title": title, "count": len(day_posts)})
     return out

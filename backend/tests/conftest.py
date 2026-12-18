@@ -21,6 +21,15 @@ from app.main import app  # noqa: E402
 from app.seed import DEMO_PASSWORD, seed_demo_users  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _celery_eager():
+    """Run Celery tasks inline so tests behave the same with or without a live Redis/worker."""
+    from app.workers.celery_app import celery_app
+
+    celery_app.conf.task_always_eager = True
+    yield
+
+
 @pytest.fixture()
 def client():
     """Fresh PostgreSQL + pgvector schema and clean Redis cache before every test."""

@@ -1,6 +1,7 @@
 """Authentication endpoints for registration, password login, current user lookup, and LinkedIn OAuth."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,6 +14,12 @@ from ..roles import AGENCY, CREATOR, MARKETING_TEAM, ROLE_LABELS
 from ..schemas import RegisterRequest, TokenOut, UserOut
 from ..security import create_access_token, hash_password, verify_password
 from ..services.audit import record_audit_log
+from ..services.linkedin import (
+    exchange_code_for_token,
+    fetch_linkedin_userinfo,
+    get_linkedin_login_url,
+    sync_linkedin_to_db,
+)
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -92,14 +99,6 @@ def me(current_user: User = Depends(get_current_user)):
 
 
 # ---------------- LinkedIn OAuth Flow ----------------
-from fastapi.responses import RedirectResponse
-from ..services.linkedin import (
-    get_linkedin_login_url,
-    exchange_code_for_token,
-    fetch_linkedin_userinfo,
-    sync_linkedin_to_db,
-    LinkedInAPIError,
-)
 
 @router.get("/linkedin/login")
 def linkedin_login(current_user: User = Depends(require_roles(CREATOR))):

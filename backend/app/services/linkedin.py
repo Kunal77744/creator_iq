@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, LINKEDIN_REDIRECT_URI
-from ..models import AudienceAnalytics, Post, PostAnalytics, SocialAccount
+from ..models import AudienceAnalytics, SocialAccount
 
 log = logging.getLogger(__name__)
 
@@ -89,7 +89,7 @@ def fetch_linkedin_userinfo(access_token: str) -> dict:
 
 def sync_linkedin_to_db(creator_id: int, userinfo: dict, access_token: str, expires_in: int, db: Session) -> SocialAccount:
     """Creates or updates a real LinkedIn SocialAccount linked to creator."""
-    from datetime import date, timedelta
+    from datetime import date
     sub_id = userinfo.get("sub", "")
     name = userinfo.get("name") or (f"{userinfo.get('given_name', '')} {userinfo.get('family_name', '')}").strip() or "LinkedIn Creator"
 

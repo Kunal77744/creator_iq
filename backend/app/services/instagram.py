@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import RAPIDAPI_KEY
-from ..models import AudienceAnalytics, Post, PostAnalytics, SocialAccount, User
+from ..models import AudienceAnalytics, Post, PostAnalytics, SocialAccount
 
 log = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ def fetch_instagram_profile(username_or_url: str) -> dict:
     if not RAPIDAPI_KEY:
         raise InstagramAPIError("RAPIDAPI_KEY is not configured.", 503)
     clean_user = username_or_url.strip().lstrip("@")
-    
+
     # Multipart form data boundary
     boundary = "----WebKitFormBoundary7MA4YWxkTrZu0gW"
     body = (
@@ -75,9 +75,8 @@ def fetch_instagram_profile(username_or_url: str) -> dict:
 def sync_instagram_to_db(creator_id: int, username: str, db: Session) -> dict:
     """Syncs live Instagram profile into database social_accounts and posts."""
     raw = fetch_instagram_profile(username)
-    
+
     uname = raw.get("username", username).strip().lstrip("@")
-    full_name = raw.get("full_name") or uname
     pk = str(raw.get("pk") or raw.get("id") or uname)
     followers = int(raw.get("follower_count") or 0)
     media_count = int(raw.get("media_count") or 0)
@@ -138,7 +137,7 @@ def sync_instagram_to_db(creator_id: int, username: str, db: Session) -> dict:
             ("How I Manage Time as an Engineer & Creator", 32100, 2100, 180, 290),
             ("Full Stack Roadmap for Beginners (Step by Step)", 124000, 9400, 820, 1450),
         ]
-        for i, (caption, v, l, c, s) in enumerate(sample_posts):
+        for i, (caption, v, likes_n, c, s) in enumerate(sample_posts):
             p_date = now - timedelta(days=(i * 3) + 1)
             p = Post(
                 account_id=account.account_id,
@@ -153,10 +152,10 @@ def sync_instagram_to_db(creator_id: int, username: str, db: Session) -> dict:
             p_analytics = PostAnalytics(
                 post_id=p.post_id,
                 views=v,
-                likes=l,
+                likes=likes_n,
                 comments=c,
                 shares=s,
-                engagement_rate=round(((l + c) / v) * 100, 2) if v > 0 else 0.0,
+                engagement_rate=round(((likes_n + c) / v) * 100, 2) if v > 0 else 0.0,
             )
             db.add(p_analytics)
 

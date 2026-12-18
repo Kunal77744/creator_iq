@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import get_current_user, require_roles
 from ..models import (
-    Agency,
     AgencyCreator,
     Campaign,
     CampaignInvite,
@@ -653,6 +652,6 @@ def mark_payout_paid(
     return {
         "payout_id": payout.payout_id,
         "status": "paid",
-        "revenue_entry_id": rev.revenue_entry_id,
+        "revenue_entry_id": rev.revenue_id,
         "paid_at": payout.paid_at.isoformat(),
     }

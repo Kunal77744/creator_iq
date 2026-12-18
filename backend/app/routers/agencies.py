@@ -98,7 +98,7 @@ def get_agency_overview(user: User = Depends(require_roles(AGENCY)), db: Session
             AgencyCreator.status == "accepted",
         )
     ).all()
-    link_map = {l.creator_id: l for l in accepted_links}
+    link_map = {link.creator_id: link for link in accepted_links}
     creators = (
         db.scalars(
             select(Creator).where(Creator.creator_id.in_(list(link_map.keys()))).order_by(Creator.creator_id)
