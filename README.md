@@ -74,8 +74,10 @@ Copy `.env.example` (or `backend/.env.example`) to `backend/.env`:
 # 1. Start PostgreSQL (pgvector) & Redis
 docker compose up -d postgres redis
 
-# 2. Backend migrations & server
+# 2. Backend virtual env, migrations & server
 cd backend
+python -m venv venv
+# Windows: venv\Scripts\activate   |   macOS/Linux: source venv/bin/activate
 pip install -r requirements-dev.txt
 alembic upgrade head
 uvicorn app.main:app --reload

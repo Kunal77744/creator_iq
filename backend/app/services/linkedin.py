@@ -1,7 +1,7 @@
 """LinkedIn OAuth 2.0 and profile service for CreatorIQ.
 Handles OAuth URL generation, access token exchange, and user profile data fetching.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import urllib.parse
 import urllib.request
@@ -102,7 +102,7 @@ def sync_linkedin_to_db(creator_id: int, userinfo: dict, access_token: str, expi
         )
     ).first()
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     # Real data only: no fake posts, no synthetic follower count
     followers = 0
     posts_count = len(account.posts) if account else 0
