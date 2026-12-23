@@ -1,6 +1,7 @@
 // Admin Governance page: Campaign/Post moderation, Audit Log viewer, and Platform/AI Health diagnostics.
 import { useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
+import AppLayout from "../components/AppLayout.jsx";
 
 export default function AdminGovernancePage() {
   const [health, setHealth] = useState(null);
@@ -46,6 +47,7 @@ export default function AdminGovernancePage() {
   }
 
   return (
+    <AppLayout>
     <div className="dash-page">
       <div className="dash-head">
         <div>
@@ -154,5 +156,6 @@ export default function AdminGovernancePage() {
         </>
       )}
     </div>
+    </AppLayout>
   );
 }
