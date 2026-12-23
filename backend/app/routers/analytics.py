@@ -55,7 +55,7 @@ def _posts(db: Session, accounts: list[SocialAccount], days: Optional[int] = Non
         return []
     q = select(Post).where(Post.account_id.in_(ids))
     if days:
-        q = q.where(Post.published_at >= datetime.utcnow() - timedelta(days=days))
+        q = q.where(Post.published_at >= datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days))
     return list(db.scalars(q).all())
 
 

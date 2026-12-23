@@ -125,10 +125,12 @@ jobs:
           pip install -r requirements.txt
           alembic upgrade head
           uvicorn app.main:app --port 8000 &
+          timeout 30 bash -c 'until curl -sf http://localhost:8000/api/v1/health; do sleep 1; done'
       - name: Start frontend & run Playwright E2E
         working-directory: frontend
         run: |
           npm ci
           npx playwright install --with-deps chromium
           npm run dev -- --port 5173 &
+          timeout 30 bash -c 'until curl -sf http://localhost:5173; do sleep 1; done'
           npx playwright test e2e/cross_role_flow.spec.js

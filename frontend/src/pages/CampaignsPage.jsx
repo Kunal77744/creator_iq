@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
 import { useAuth } from "../AuthContext.jsx";
+import AppLayout from "../components/AppLayout.jsx";
 
 export default function CampaignsPage() {
   const { user } = useAuth();
@@ -133,6 +134,7 @@ export default function CampaignsPage() {
   }
 
   return (
+    <AppLayout>
     <div className="dash-page">
       <div className="dash-head">
         <div>
@@ -358,5 +360,6 @@ export default function CampaignsPage() {
         </div>
       )}
     </div>
+    </AppLayout>
   );
 }

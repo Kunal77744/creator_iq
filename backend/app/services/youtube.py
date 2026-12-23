@@ -4,7 +4,7 @@ Supports live YouTube Data API v3 and high-fidelity demo fallback
 to guarantee rock-solid evaluation regardless of external API quota or key presence.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 import logging
 from urllib.error import HTTPError, URLError
@@ -249,7 +249,7 @@ def fetch_youtube_channel_data(handle_or_id: str = "@techcreator", api_key: str 
                 try:
                     pub = datetime.fromisoformat(sn["publishedAt"].replace("Z", "+00:00")).replace(tzinfo=None)
                 except Exception:
-                    pub = datetime.utcnow()
+                    pub = datetime.now(timezone.utc).replace(tzinfo=None)
                 likes = int(st.get("likeCount", 0))
                 thumbs = sn.get("thumbnails", {})
                 videos.append({
@@ -287,7 +287,7 @@ def sync_youtube_channel_to_db(
 ) -> SocialAccount:
     """Sync channel + videos into the DB. Raises YouTubeAPIError on live-API failure."""
     data = fetch_youtube_channel_data(channel_handle, api_key)
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
 
     account = db.scalar(
         select(SocialAccount).where(
