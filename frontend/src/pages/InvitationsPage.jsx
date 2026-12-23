@@ -1,6 +1,7 @@
 // Creator Invitations & Agency Consent Inbox: accept/decline campaign invites, link posts, and approve/revoke agency link requests.
 import { useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
+import AppLayout from "../components/AppLayout.jsx";
 
 export default function InvitationsPage() {
   const [invites, setInvites] = useState([]);
@@ -86,6 +87,7 @@ export default function InvitationsPage() {
   }
 
   return (
+    <AppLayout>
     <div className="dash-page">
       <div className="dash-head">
         <div>
@@ -207,5 +209,6 @@ export default function InvitationsPage() {
         </>
       )}
     </div>
+    </AppLayout>
   );
 }
