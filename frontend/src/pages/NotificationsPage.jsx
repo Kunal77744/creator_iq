@@ -51,9 +51,9 @@ export default function NotificationsPage() {
       {/* Notification cards list */}
       <div style={{ display: "grid", gap: 12 }}>
         {items.map((n) => (
-          <article key={n.notification_id} className="card" style={{ borderLeft: n.is_read ? "4px solid #cbd5e1" : "4px solid #6d4ae8", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <article key={n.notification_id} className="card" style={{ borderLeft: n.is_read ? "4px solid #cbd5e1" : "4px solid #6d4ae8", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 4 }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 4 }}>
                 <strong>{n.title}</strong>
                 <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "#ede9fe", color: "#5b21b6" }}>{n.category}</span>
               </div>

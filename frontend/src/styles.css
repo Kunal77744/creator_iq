@@ -129,3 +129,6 @@ input:focus-visible, .btn:focus-visible, .btn-outline:focus-visible {
   .auth-visual { display: none; }
   .auth-form-side { padding: 24px 20px; }
 }
+@media (max-width: 520px) {
+  .demo-grid, .roles { grid-template-columns: 1fr; }
+}
