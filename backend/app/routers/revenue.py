@@ -1,6 +1,7 @@
 """Revenue and monetization endpoints for listing, creating, and deleting income entries."""
 
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -29,7 +30,7 @@ class RevenueCreate(BaseModel):
     source: Literal["sponsorship", "ad_revenue", "affiliate", "brand_collab", "subscription"] = "sponsorship"
     title: str = Field(min_length=2, max_length=150)
     platform: str = Field(default="YouTube", max_length=50)
-    amount: float = Field(gt=0)
+    amount: Decimal = Field(gt=0)
     status: Literal["paid", "pending"] = "paid"
     earned_at: Optional[date] = None
 
@@ -71,10 +72,10 @@ def list_revenue(current_user: User = Depends(get_current_user), db: Session = D
     paid = sum(r.amount for r in rows if r.status == "paid")
     pending = sum(r.amount for r in rows if r.status != "paid")
 
-    by_source: dict[str, float] = {}
+    by_source: dict[str, Decimal] = {}
     for r in rows:
         label = SOURCE_LABELS.get(r.source, r.source.title())
-        by_source[label] = by_source.get(label, 0.0) + r.amount
+        by_source[label] = by_source.get(label, Decimal("0")) + Decimal(r.amount)
 
     return {
         "summary": {

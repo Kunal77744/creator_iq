@@ -149,7 +149,7 @@ def get_agency_roster_summary(db: Session, user_id: int) -> dict:
         c_rev = 0.0
         if "revenue" in scopes:
             revs = db.scalars(select(RevenueEntry).where(RevenueEntry.user_id == c.user_id, RevenueEntry.status == "paid")).all()
-            c_rev = round(sum(r.amount for r in revs), 2)
+            c_rev = round(sum(float(r.amount) for r in revs), 2)
             total_rev += c_rev
         creators_out.append({
             "creator_id": c.creator_id,

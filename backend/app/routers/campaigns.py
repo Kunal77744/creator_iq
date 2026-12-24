@@ -1,6 +1,7 @@
 """Connected Campaign workflow: creation, invites, post linking, performance, and payouts -> RevenueEntry."""
 
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -33,7 +34,7 @@ router = APIRouter(prefix="/campaigns", tags=["Campaigns"])
 class CampaignCreate(BaseModel):
     title: str = Field(min_length=2, max_length=150)
     brief: str = Field(min_length=5, max_length=4000)
-    budget_inr: float = Field(ge=0, le=100_000_000)
+    budget_inr: Decimal = Field(ge=0, le=100_000_000)
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     platforms: list[str] = Field(default_factory=lambda: ["YouTube"])
@@ -44,7 +45,7 @@ class CampaignCreate(BaseModel):
 class CampaignUpdate(BaseModel):
     title: Optional[str] = Field(default=None, min_length=2, max_length=150)
     brief: Optional[str] = Field(default=None, min_length=5, max_length=4000)
-    budget_inr: Optional[float] = Field(default=None, ge=0, le=100_000_000)
+    budget_inr: Optional[Decimal] = Field(default=None, ge=0, le=100_000_000)
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     platforms: Optional[list[str]] = None
@@ -55,7 +56,7 @@ class CampaignUpdate(BaseModel):
 class InviteCreate(BaseModel):
     creator_id: int
     agency_id: Optional[int] = None
-    agreed_rate_inr: float = Field(default=0.0, ge=0, le=50_000_000)
+    agreed_rate_inr: Decimal = Field(default=Decimal("0.00"), ge=0, le=50_000_000)
     note: Optional[str] = Field(default=None, max_length=1000)
 
 
@@ -69,7 +70,7 @@ class CampaignPostLink(BaseModel):
 
 class PayoutCreate(BaseModel):
     creator_id: int
-    amount_inr: float = Field(gt=0, le=50_000_000)
+    amount_inr: Decimal = Field(gt=0, le=50_000_000)
 
 
 def _accepted_agency_creator_ids(db: Session, agency_id: int, scope: str = "campaigns") -> list[int]:
@@ -216,7 +217,7 @@ def create_campaign(
         action="campaign.created",
         target_type="campaign",
         target_id=campaign.campaign_id,
-        metadata={"title": campaign.title, "budget_inr": campaign.budget_inr},
+        metadata={"title": campaign.title, "budget_inr": float(campaign.budget_inr)},
     )
     db.commit()
     db.refresh(campaign)
@@ -593,7 +594,7 @@ def create_payout(
         action="campaign_payout.created",
         target_type="campaign_payout",
         target_id=payout.payout_id,
-        metadata={"campaign_id": campaign_id, "creator_id": body.creator_id, "amount_inr": body.amount_inr},
+        metadata={"campaign_id": campaign_id, "creator_id": body.creator_id, "amount_inr": float(body.amount_inr)},
     )
     db.commit()
     db.refresh(payout)
