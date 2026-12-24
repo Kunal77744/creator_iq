@@ -36,9 +36,9 @@ _IS_PROD = (
 )
 if _IS_PROD and (
     SECRET_KEY in {"dev-only-secret-change-me", "change-this-to-a-long-random-string"}
-    or len(SECRET_KEY) < 16
+    or len(SECRET_KEY) < 32
 ):
-    raise RuntimeError("SECRET_KEY must be set to a strong secret (16+ chars) in production.")
+    raise RuntimeError("SECRET_KEY must be set to a strong secret (32+ chars) in production.")
 
 # JWT, CORS, seeding, and hashing settings
 ALGORITHM = "HS256"

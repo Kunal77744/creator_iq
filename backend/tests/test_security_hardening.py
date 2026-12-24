@@ -109,3 +109,87 @@ def test_oauth_token_encryption_roundtrip_and_linkedin_storage(client, h):
         assert decrypt_token(stored.access_token) == raw
         assert decrypt_token(stored.refresh_token) == "li-refresh-456"
         assert stored.token_expires_at is not None
+
+
+def test_signup_fail_closed_for_agency_and_marketing_and_duplicate_returns_409(client):
+    """Verify agency and marketing_team signups start unverified and duplicate emails return 409."""
+    from .conftest import register
+
+    r_creator = register(client, email="creator_new@example.com", role="creator")
+    assert r_creator.status_code == 201
+    assert r_creator.json()["is_verified"] is True
+
+    r_agency = register(client, email="agency_new@example.com", role="agency")
+    assert r_agency.status_code == 201
+    assert r_agency.json()["is_verified"] is False
+
+    r_mkt = register(client, email="mkt_new@example.com", role="marketing_team")
+    assert r_mkt.status_code == 201
+    assert r_mkt.json()["is_verified"] is False
+
+    dup = register(client, email="agency_new@example.com", role="agency")
+    assert dup.status_code == 409
+
+
+def test_rate_limiter_uses_atomic_lua_and_caps_memory_buckets(monkeypatch):
+    """Verify Redis rate limiter invokes atomic Lua eval and in-memory fallback stays bounded."""
+    from app.core import rate_limit as rl
+
+    monkeypatch.setenv("DISABLE_RATE_LIMIT", "0")
+    calls = []
+
+    class FakeRedis:
+        def eval(self, script, numkeys, key, ttl):
+            calls.append((script, numkeys, key, ttl))
+            return 1
+
+    monkeypatch.setattr(rl, "get_redis_client", lambda: FakeRedis())
+    rl.check_rate_limit("login:1.2.3.4", limit=5, window_seconds=60)
+    assert len(calls) == 1
+    assert "INCR" in calls[0][0] and "EXPIRE" in calls[0][0]
+
+    monkeypatch.setattr(rl, "get_redis_client", lambda: None)
+    monkeypatch.setattr(rl, "_MAX_MEMORY_BUCKETS", 5)
+    rl.reset_rate_limits()
+    for i in range(10):
+        rl.check_rate_limit(f"ip:{i}", limit=5, window_seconds=60)
+    assert len(rl._memory_buckets) <= 5
+    rl.reset_rate_limits()
+
+
+def test_llm_sends_api_key_in_header_not_url(monkeypatch):
+    """Verify Gemini requests pass x-goog-api-key header instead of ?key= query string."""
+    import json
+    from app.ai import llm
+
+    llm.reset_llm_state_for_tests()
+    monkeypatch.setenv("LLM_API_KEY", "test-gemini-secret-key")
+    seen_reqs = []
+
+    class FakeResp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def read(self):
+            return json.dumps(self._payload).encode("utf-8")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(req, timeout=10):
+        seen_reqs.append((req.full_url, dict(req.header_items())))
+        if req.full_url.endswith("/models"):
+            return FakeResp({"models": [{"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]}]})
+        return FakeResp({"candidates": [{"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}]})
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    out = llm.generate_ai_text("hello")
+    assert out == "ok"
+    assert len(seen_reqs) >= 2
+    for url, headers in seen_reqs:
+        assert "?key=" not in url
+        assert headers.get("X-goog-api-key") == "test-gemini-secret-key"
+    llm.reset_llm_state_for_tests()

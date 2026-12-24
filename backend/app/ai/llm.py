@@ -1,5 +1,6 @@
 """Google Gemini REST API client helpers for model discovery, text generation, batch embeddings, and tool calling."""
 
+import asyncio
 from datetime import datetime, timezone
 import json
 import logging
@@ -110,8 +111,12 @@ def discover_gemini_models(force_refresh: bool = False) -> dict:
                 "embed_models": list(_discovery_cache["embed_models"]),
             }
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={key}"
-    req = urllib.request.Request(url, headers={"Content-Type": "application/json"}, method="GET")
+    url = "https://generativelanguage.googleapis.com/v1beta/models"
+    req = urllib.request.Request(
+        url,
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
+        method="GET",
+    )
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -198,11 +203,11 @@ def _post_generate_content(payload: dict, key: str, timeout: int) -> tuple[Optio
     """Send generateContent across candidate models, returning (response_dict, resolved_model)."""
     last_err = None
     for model in _chat_models():
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": key},
             method="POST",
         )
         try:
@@ -277,7 +282,7 @@ def embed_batch_with_llm(texts: list[str], dimensions: int = 384) -> list[list[f
 
     results: list[list[float]] = []
     batch_size = 100
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{embed_model}:batchEmbedContents?key={key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{embed_model}:batchEmbedContents"
 
     for i in range(0, len(texts), batch_size):
         chunk = texts[i : i + batch_size]
@@ -294,7 +299,7 @@ def embed_batch_with_llm(texts: list[str], dimensions: int = 384) -> list[list[f
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": key},
             method="POST",
         )
         try:
@@ -337,6 +342,18 @@ def embed_batch_with_llm(texts: list[str], dimensions: int = 384) -> list[list[f
 def embed_with_llm(text: str, dimensions: int = 384) -> list[float]:
     """Embed a single text using Gemini batchEmbedContents; raises EmbeddingProviderError on failure."""
     return embed_batch_with_llm([text], dimensions=dimensions)[0]
+
+
+async def async_generate_ai_text(
+    prompt: str, system_prompt: str = "", response_mime_type: Optional[str] = None
+) -> Optional[str]:
+    """Non-blocking async wrapper around generate_ai_text for async FastAPI routes."""
+    return await asyncio.to_thread(generate_ai_text, prompt, system_prompt, response_mime_type)
+
+
+async def async_embed_batch_with_llm(texts: list[str], dimensions: int = 384) -> list[list[float]]:
+    """Non-blocking async wrapper around embed_batch_with_llm for async FastAPI routes."""
+    return await asyncio.to_thread(embed_batch_with_llm, texts, dimensions)
 
 
 def call_gemini_with_tools(

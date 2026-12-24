@@ -444,7 +444,7 @@ def invite_creator(
     db: Session = Depends(get_db),
 ):
     """Invite a creator (directly or via an accepted agency) to a campaign. Requires verified marketing account."""
-    if not getattr(current_user, "is_verified", True):
+    if not getattr(current_user, "is_verified", False):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             detail="Your marketing account is pending admin verification before sending invites.",
