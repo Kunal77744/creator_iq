@@ -76,3 +76,36 @@ def test_csv_export_neutralizes_formula_injection(client, h):
     r_csv = client.get("/api/v1/reports/export?report_type=revenue", headers=h["creator"])
     assert r_csv.status_code == 200
     assert "'=CMD|" in r_csv.text
+
+
+def test_oauth_token_encryption_roundtrip_and_linkedin_storage(client, h):
+    """Verify OAuth tokens are encrypted at rest in DB, decrypt cleanly, and store token_expires_at."""
+    from app.core.crypto import decrypt_token, encrypt_token
+    from app.database import SessionLocal
+    from app.models import Creator, SocialAccount
+    from app.services.linkedin import sync_linkedin_to_db
+
+    raw = "li-secret-access-token-123"
+    enc = encrypt_token(raw)
+    assert enc != raw
+    assert decrypt_token(enc) == raw
+    # Legacy plaintext values degrade gracefully without raising
+    assert decrypt_token("legacy-plain-token") == "legacy-plain-token"
+
+    me = client.get("/api/v1/creators/me", headers=h["creator"]).json()
+    with SessionLocal() as db:
+        creator = db.get(Creator, me["creator_id"])
+        acc = sync_linkedin_to_db(
+            creator.creator_id,
+            {"sub": "sub_123", "name": "Test LinkedIn"},
+            raw,
+            3600,
+            db,
+            refresh_token="li-refresh-456",
+        )
+        stored = db.get(SocialAccount, acc.account_id)
+        assert stored.access_token != raw
+        assert stored.refresh_token != "li-refresh-456"
+        assert decrypt_token(stored.access_token) == raw
+        assert decrypt_token(stored.refresh_token) == "li-refresh-456"
+        assert stored.token_expires_at is not None

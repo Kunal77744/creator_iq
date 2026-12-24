@@ -142,7 +142,14 @@ def linkedin_callback(code: str, state: str, db: Session = Depends(get_db)):
         access_token = token_data.get("access_token")
         expires_in = token_data.get("expires_in", 5184000)
         userinfo = fetch_linkedin_userinfo(access_token)
-        sync_linkedin_to_db(creator.creator_id, userinfo, access_token, expires_in, db)
+        sync_linkedin_to_db(
+            creator.creator_id,
+            userinfo,
+            access_token,
+            expires_in,
+            db,
+            refresh_token=token_data.get("refresh_token"),
+        )
     except Exception:
         return RedirectResponse(f"{frontend_base}/#/dashboard?linkedin_error=oauth_failed")
 

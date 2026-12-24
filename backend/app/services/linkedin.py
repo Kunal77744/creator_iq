@@ -1,7 +1,7 @@
 """LinkedIn OAuth 2.0 and profile service for CreatorIQ.
 Handles OAuth URL generation, access token exchange, and user profile data fetching.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import urllib.parse
 import urllib.request
@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, LINKEDIN_REDIRECT_URI
+from ..core.crypto import decrypt_token, encrypt_token
 from ..models import AudienceAnalytics, SocialAccount
 
 log = logging.getLogger(__name__)
@@ -72,10 +73,12 @@ def exchange_code_for_token(code: str) -> dict:
 
 def fetch_linkedin_userinfo(access_token: str) -> dict:
     """Fetches user profile info from LinkedIn OpenID UserInfo endpoint."""
+    # Decrypt if a stored token was passed; raw OAuth tokens pass through unchanged.
+    raw_token = decrypt_token(access_token)
     # Authenticate with Bearer access token and fetch OpenID profile claims
     req = urllib.request.Request(
         USERINFO_URL,
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers={"Authorization": f"Bearer {raw_token}"},
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
@@ -87,7 +90,14 @@ def fetch_linkedin_userinfo(access_token: str) -> dict:
         raise LinkedInAPIError(f"Could not fetch LinkedIn profile: {e}", status=502)
 
 
-def sync_linkedin_to_db(creator_id: int, userinfo: dict, access_token: str, expires_in: int, db: Session) -> SocialAccount:
+def sync_linkedin_to_db(
+    creator_id: int,
+    userinfo: dict,
+    access_token: str,
+    expires_in: int,
+    db: Session,
+    refresh_token: str | None = None,
+) -> SocialAccount:
     """Creates or updates a real LinkedIn SocialAccount linked to creator."""
     from datetime import date
     sub_id = userinfo.get("sub", "")
@@ -103,6 +113,13 @@ def sync_linkedin_to_db(creator_id: int, userinfo: dict, access_token: str, expi
     ).first()
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
+    expires_at = (
+        (datetime.now(timezone.utc) + timedelta(seconds=int(expires_in))).replace(tzinfo=None)
+        if expires_in
+        else None
+    )
+    enc_access = encrypt_token(access_token) if access_token else None
+    enc_refresh = encrypt_token(refresh_token) if refresh_token else None
     # Real data only: no fake posts, no synthetic follower count
     followers = 0
     posts_count = len(account.posts) if account else 0
@@ -115,7 +132,9 @@ def sync_linkedin_to_db(creator_id: int, userinfo: dict, access_token: str, expi
             username=name,
             platform_user_id=sub_id or f"li_{creator_id}",
             followers=followers,
-            access_token=access_token,
+            access_token=enc_access,
+            refresh_token=enc_refresh,
+            token_expires_at=expires_at,
             is_active=True,
             is_live=True,
             total_views=total_views,
@@ -128,7 +147,10 @@ def sync_linkedin_to_db(creator_id: int, userinfo: dict, access_token: str, expi
         account.username = name
         account.platform_user_id = sub_id or account.platform_user_id
         account.followers = followers
-        account.access_token = access_token
+        account.access_token = enc_access
+        if enc_refresh is not None:
+            account.refresh_token = enc_refresh
+        account.token_expires_at = expires_at
         account.total_views = total_views
         account.video_count = posts_count
         account.is_active = True
