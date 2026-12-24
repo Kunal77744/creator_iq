@@ -1,6 +1,7 @@
 // Agency Roster & Consent Requests page: send link requests to creators and manage accepted roster.
 import { useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
+import AppLayout from "../components/AppLayout.jsx";
 
 export default function AgencyRosterPage() {
   const [requests, setRequests] = useState([]);
@@ -59,6 +60,7 @@ export default function AgencyRosterPage() {
   }
 
   return (
+    <AppLayout>
     <div className="dash-page">
       <div className="dash-head">
         <div>
@@ -119,5 +121,6 @@ export default function AgencyRosterPage() {
         </div>
       )}
     </div>
+    </AppLayout>
   );
 }
