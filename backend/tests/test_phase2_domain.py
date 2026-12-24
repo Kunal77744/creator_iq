@@ -133,3 +133,93 @@ def test_admin_moderation_audit_logs_and_health_privacy(client, h):
 
     logs = client.get("/api/v1/admin/audit-logs", headers=h["admin"])
     assert logs.status_code == 200
+
+
+def test_invite_state_machine_rejects_invalid_transitions(client, h):
+    """Verify invite status transitions follow the strict allowlist."""
+    creator_id = client.get("/api/v1/creators/me", headers=h["creator"]).json()["creator_id"]
+    camp = client.post(
+        "/api/v1/campaigns",
+        json={"title": "State Machine Camp", "brief": "Verify invite state machine.", "budget_inr": 15000},
+        headers=h["marketing"],
+    )
+    assert camp.status_code == 201
+    camp_id = camp.json()["campaign_id"]
+
+    inv = client.post(
+        f"/api/v1/campaigns/{camp_id}/invites",
+        json={"creator_id": creator_id, "agreed_rate_inr": 5000},
+        headers=h["marketing"],
+    )
+    assert inv.status_code == 201
+    invite_id = inv.json()["invite_id"]
+
+    # pending -> completed is invalid
+    res = client.post(
+        f"/api/v1/campaigns/invites/{invite_id}/respond",
+        json={"action": "complete"},
+        headers=h["creator"],
+    )
+    assert res.status_code == 400
+
+    # pending -> accepted -> completed is valid
+    assert client.post(
+        f"/api/v1/campaigns/invites/{invite_id}/respond",
+        json={"action": "accept"},
+        headers=h["creator"],
+    ).status_code == 200
+    assert client.post(
+        f"/api/v1/campaigns/invites/{invite_id}/respond",
+        json={"action": "complete"},
+        headers=h["creator"],
+    ).status_code == 200
+
+    # completed -> declined is invalid (terminal state)
+    res2 = client.post(
+        f"/api/v1/campaigns/invites/{invite_id}/respond",
+        json={"action": "decline"},
+        headers=h["creator"],
+    )
+    assert res2.status_code == 400
+
+
+def test_mark_payout_paid_is_idempotent(client, h):
+    """Verify repeated mark-paid calls do not create duplicate RevenueEntry rows."""
+    creator_id = client.get("/api/v1/creators/me", headers=h["creator"]).json()["creator_id"]
+    camp = client.post(
+        "/api/v1/campaigns",
+        json={"title": "Payout Idempotency Camp", "brief": "Verify idempotent mark-paid.", "budget_inr": 20000},
+        headers=h["marketing"],
+    )
+    assert camp.status_code == 201
+    camp_id = camp.json()["campaign_id"]
+
+    inv = client.post(
+        f"/api/v1/campaigns/{camp_id}/invites",
+        json={"creator_id": creator_id, "agreed_rate_inr": 10000},
+        headers=h["marketing"],
+    )
+    assert inv.status_code == 201
+    assert client.post(
+        f"/api/v1/campaigns/invites/{inv.json()['invite_id']}/respond",
+        json={"action": "accept"},
+        headers=h["creator"],
+    ).status_code == 200
+
+    payout = client.post(
+        f"/api/v1/campaigns/{camp_id}/payouts",
+        json={"creator_id": creator_id, "amount_inr": 10000},
+        headers=h["marketing"],
+    )
+    assert payout.status_code == 201
+    payout_id = payout.json()["payout_id"]
+
+    first = client.post(f"/api/v1/campaigns/{camp_id}/payouts/{payout_id}/mark-paid", headers=h["marketing"])
+    second = client.post(f"/api/v1/campaigns/{camp_id}/payouts/{payout_id}/mark-paid", headers=h["marketing"])
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["revenue_entry_id"] == second.json()["revenue_entry_id"]
+
+    entries = client.get("/api/v1/revenue", headers=h["creator"]).json()["entries"]
+    matching = [e for e in entries if e["revenue_id"] == first.json()["revenue_entry_id"]]
+    assert len(matching) == 1

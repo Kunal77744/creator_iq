@@ -12,3 +12,4 @@ pgvector==0.3.6
 redis==6.1.0
 celery==5.4.0
 mcp==1.30.0
+cryptography==50.0.2

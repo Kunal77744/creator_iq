@@ -4,13 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core.rate_limit import rate_limit
 from ..database import get_db
 from ..deps import get_current_user, require_roles
 from ..models import Agency, Creator, User
-from ..roles import AGENCY, CREATOR, MARKETING_TEAM, ROLE_LABELS
+from ..roles import AGENCY, CREATOR, ROLE_LABELS
 from ..schemas import RegisterRequest, TokenOut, UserOut
 from ..security import create_access_token, hash_password, verify_password
 from ..services.audit import record_audit_log
@@ -33,7 +34,7 @@ def to_user_out(user: User) -> UserOut:
         role=user.role,
         role_label=ROLE_LABELS[user.role],
         is_active=user.is_active,
-        is_verified=bool(getattr(user, "is_verified", True)),
+        is_verified=bool(getattr(user, "is_verified", False)),
         created_at=user.created_at,
     )
 
@@ -45,8 +46,8 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="An account with this email already exists")
 
-    # Marketing team public signups start unverified until an admin approves them
-    is_verified = data.role != MARKETING_TEAM
+    # Agency and marketing team public signups start unverified until an admin approves them
+    is_verified = data.role == CREATOR
     user = User(
         name=data.name,
         email=email,
@@ -60,16 +61,20 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)):
         user.agency = Agency()
 
     db.add(user)
-    db.flush()
-    record_audit_log(
-        db,
-        actor=user,
-        action="user.registered",
-        target_type="user",
-        target_id=user.user_id,
-        metadata={"role": user.role, "is_verified": is_verified},
-    )
-    db.commit()
+    try:
+        db.flush()
+        record_audit_log(
+            db,
+            actor=user,
+            action="user.registered",
+            target_type="user",
+            target_id=user.user_id,
+            metadata={"role": user.role, "is_verified": is_verified},
+        )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="An account with this email already exists")
     db.refresh(user)
     return to_user_out(user)
 
@@ -142,7 +147,14 @@ def linkedin_callback(code: str, state: str, db: Session = Depends(get_db)):
         access_token = token_data.get("access_token")
         expires_in = token_data.get("expires_in", 5184000)
         userinfo = fetch_linkedin_userinfo(access_token)
-        sync_linkedin_to_db(creator.creator_id, userinfo, access_token, expires_in, db)
+        sync_linkedin_to_db(
+            creator.creator_id,
+            userinfo,
+            access_token,
+            expires_in,
+            db,
+            refresh_token=token_data.get("refresh_token"),
+        )
     except Exception:
         return RedirectResponse(f"{frontend_base}/#/dashboard?linkedin_error=oauth_failed")
 

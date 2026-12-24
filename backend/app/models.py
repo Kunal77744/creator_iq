@@ -3,6 +3,7 @@
 users 1--1 creators      users 1--1 agencies      agencies M--N creators (agency_creators)
 """
 from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     JSON,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -249,7 +251,7 @@ class RevenueEntry(Base):
     source: Mapped[str] = mapped_column(String(50), nullable=False)  # sponsorship, ad_revenue, affiliate, brand_collab, subscription
     title: Mapped[str] = mapped_column(String(150), nullable=False)
     platform: Mapped[str] = mapped_column(String(50), nullable=False, default="YouTube")
-    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="paid")  # paid, pending
     earned_at: Mapped[date] = mapped_column(Date, nullable=False, default=date.today)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
@@ -323,7 +325,7 @@ class Campaign(Base):
     )
     title: Mapped[str] = mapped_column(String(150), nullable=False)
     brief: Mapped[str] = mapped_column(Text, nullable=False)
-    budget_inr: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    budget_inr: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"), server_default="0")
     start_date: Mapped[date | None] = mapped_column(Date)
     end_date: Mapped[date | None] = mapped_column(Date)
     platforms: Mapped[list[str] | None] = mapped_column(JSON)
@@ -357,7 +359,7 @@ class CampaignInvite(Base):
     invited_by_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
     )
-    agreed_rate_inr: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    agreed_rate_inr: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"), server_default="0")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", server_default="pending")
     note: Mapped[str | None] = mapped_column(Text)
     responded_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -395,7 +397,7 @@ class CampaignPayout(Base):
     creator_id: Mapped[int] = mapped_column(
         ForeignKey("creators.creator_id", ondelete="CASCADE"), nullable=False, index=True
     )
-    amount_inr: Mapped[float] = mapped_column(Float, nullable=False)
+    amount_inr: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", server_default="pending")
     revenue_entry_id: Mapped[int | None] = mapped_column(
         ForeignKey("revenues.revenue_id", ondelete="SET NULL"), nullable=True

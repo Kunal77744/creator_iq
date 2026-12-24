@@ -34,8 +34,13 @@ export function AuthProvider({ children }) {
     // Backend uses the OAuth2 password flow, which expects form-encoded data.
     const form = new URLSearchParams({ username: email, password });
     const res = await api.post("/api/v1/auth/login", form);
-    localStorage.setItem("creatoriq_token", res.data.access_token);
-    setUser(res.data.user);
+    const token = res.data?.access_token;
+    const userData = res.data?.user;
+    if (!token || !userData) {
+      throw new Error("Login failed: server did not return a valid auth token.");
+    }
+    localStorage.setItem("creatoriq_token", token);
+    setUser(userData);
   }
 
   // Create a new user account via the registration endpoint.
