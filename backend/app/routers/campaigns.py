@@ -331,7 +331,20 @@ def respond_to_invite(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Campaign invite not found")
 
     status_map = {"accept": "accepted", "decline": "declined", "complete": "completed"}
-    inv.status = status_map[body.action]
+    allowed_transitions = {
+        "pending": {"accepted", "declined"},
+        "accepted": {"completed", "cancelled"},
+        "declined": set(),
+        "completed": set(),
+        "cancelled": set(),
+    }
+    next_status = status_map[body.action]
+    if next_status not in allowed_transitions.get(inv.status, set()):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot transition invite from '{inv.status}' to '{next_status}'.",
+        )
+    inv.status = next_status
     inv.responded_at = datetime.now(timezone.utc)
 
     camp = db.get(Campaign, inv.campaign_id)
@@ -605,8 +618,12 @@ def mark_payout_paid(
     if not campaign or campaign.marketing_user_id != current_user.user_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Campaign not found")
 
-    payout = db.get(CampaignPayout, payout_id)
-    if not payout or payout.campaign_id != campaign_id:
+    payout = db.scalar(
+        select(CampaignPayout)
+        .where(CampaignPayout.payout_id == payout_id, CampaignPayout.campaign_id == campaign_id)
+        .with_for_update()
+    )
+    if not payout:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Payout not found")
     if payout.status == "paid":
         return {"payout_id": payout.payout_id, "status": "paid", "revenue_entry_id": payout.revenue_entry_id}
