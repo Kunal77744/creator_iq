@@ -5,14 +5,9 @@ Run from backend/:
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
 import sys
 
-from app.ai.agents.growth_agent import run_growth_agent
-from app.ai.agents.tools import query_content_analytics_sql
 from app.ai.rag.embeddings import embed_texts_strict
-from app.ai.rag.ingestion import index_creator_content
-from app.ai.rag.retriever import answer_rag_query
 
 
 @dataclass
