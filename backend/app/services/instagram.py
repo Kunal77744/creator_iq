@@ -1,17 +1,16 @@
 """Instagram live profile and analytics service using RapidAPI.
 Fetches live followers, media count, bio, and latest posts for any public Instagram creator handle.
 """
-from datetime import datetime, date, timedelta, timezone
+from datetime import datetime, date, timezone
 import json
 import logging
-import urllib.parse
 import urllib.request
 import urllib.error
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import RAPIDAPI_KEY
-from ..models import AudienceAnalytics, Post, PostAnalytics, SocialAccount
+from ..models import AudienceAnalytics, SocialAccount
 
 log = logging.getLogger(__name__)
 
@@ -101,7 +100,7 @@ def sync_instagram_to_db(creator_id: int, username: str, db: Session) -> dict:
             followers=followers,
             is_active=True,
             is_live=True,
-            total_views=media_count * 12500,  # Realistic avg views baseline for reels
+            total_views=0,  # Basic profile endpoint does not expose real view counts
             video_count=media_count,
             last_synced_at=now,
         )
@@ -112,7 +111,6 @@ def sync_instagram_to_db(creator_id: int, username: str, db: Session) -> dict:
         account.platform_user_id = pk
         account.followers = followers
         account.video_count = media_count
-        account.total_views = media_count * 12500
         account.is_live = True
         account.last_synced_at = now
 
@@ -129,42 +127,12 @@ def sync_instagram_to_db(creator_id: int, username: str, db: Session) -> dict:
         db.add(snap)
     snap.followers = account.followers
 
-    # Create posts for this account if none exist
-    if not account.posts:
-        sample_posts = [
-            ("React vs Next.js in 2026: What should you learn?", 48200, 3100, 240, 420),
-            ("Top 5 JavaScript Tips Every Developer Must Know", 86400, 5800, 410, 680),
-            ("How I Manage Time as an Engineer & Creator", 32100, 2100, 180, 290),
-            ("Full Stack Roadmap for Beginners (Step by Step)", 124000, 9400, 820, 1450),
-        ]
-        for i, (caption, v, likes_n, c, s) in enumerate(sample_posts):
-            p_date = now - timedelta(days=(i * 3) + 1)
-            p = Post(
-                account_id=account.account_id,
-                platform_post_id=f"ig_{pk}_{i}",
-                content_type="reel",
-                caption=caption,
-                published_at=p_date,
-                post_url=f"https://instagram.com/reel/{uname}_{i}",
-            )
-            db.add(p)
-            db.flush()
-            p_analytics = PostAnalytics(
-                post_id=p.post_id,
-                views=v,
-                likes=likes_n,
-                comments=c,
-                shares=s,
-                engagement_rate=round(((likes_n + c) / v) * 100, 2) if v > 0 else 0.0,
-            )
-            db.add(p_analytics)
-
     db.commit()
     db.refresh(account)
 
     return {
         "status": "success",
-        "message": f"@{uname} synced (live Instagram data)",
+        "message": f"@{uname} profile synced (followers & media count from Instagram; post-level views unavailable on basic endpoint)",
         "platform": "instagram",
         "is_live": True,
         "username": account.username,
