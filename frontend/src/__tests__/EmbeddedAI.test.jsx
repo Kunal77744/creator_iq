@@ -28,7 +28,7 @@ vi.mock("../AuthContext.jsx", () => ({
   }),
 }));
 
-describe("Embedded AI & UI Integration (TDD RED)", () => {
+describe("Embedded AI & UI Integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

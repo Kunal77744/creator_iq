@@ -1,4 +1,4 @@
-"""TDD RED Phase: Tests for RAG SQL superlative ranking, source transparency, and AI input limits."""
+"""Tests for RAG SQL superlative ranking, source transparency, and AI input limits."""
 from datetime import datetime
 
 from sqlalchemy import select

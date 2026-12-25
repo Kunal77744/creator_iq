@@ -27,7 +27,7 @@ import Register from "../pages/Register.jsx";
 import CampaignsPage from "../pages/CampaignsPage.jsx";
 import InvitationsPage from "../pages/InvitationsPage.jsx";
 
-describe("Phase 3 UI & Cross-Role Flows", () => {
+describe("Cross-Role UI Flows", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUser = { user_id: 1, name: "Marketing User", role: "marketing_team", role_label: "Marketing Team", is_verified: true };

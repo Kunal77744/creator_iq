@@ -1,4 +1,4 @@
-"""TDD RED Phase: Tests for Tool-Calling Growth Agent and MCP Server."""
+"""Tests for Tool-Calling Growth Agent and MCP Server."""
 
 
 def test_agent_chat_requires_auth(client):

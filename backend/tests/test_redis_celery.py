@@ -1,4 +1,4 @@
-"""TDD RED Phase: Tests for Redis caching, Celery worker tasks, and /api/v1/ routes."""
+"""Tests for Redis caching, Celery worker tasks, and /api/v1/ routes."""
 
 
 def test_v1_health_reports_db_and_redis(client):

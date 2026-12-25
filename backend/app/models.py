@@ -1,4 +1,4 @@
-"""Module 1 tables. Names and columns follow database/schema.sql.
+"""SQLAlchemy ORM models for CreatorIQ (users, analytics, campaigns, AI/RAG, and audit logs).
 
 users 1--1 creators      users 1--1 agencies      agencies M--N creators (agency_creators)
 """

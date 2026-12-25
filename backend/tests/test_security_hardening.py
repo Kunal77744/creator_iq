@@ -1,4 +1,4 @@
-"""TDD RED Phase: Security & validation hardening tests."""
+"""Security & validation hardening tests."""
 from app.main import app
 
 

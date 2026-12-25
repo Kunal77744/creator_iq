@@ -1,4 +1,4 @@
-"""TDD RED Phase: Tests for embedded AI features (Growth Brief, Post Deep-Dive, Sponsorship Estimator, LLM client)."""
+"""Tests for embedded AI features (Growth Brief, Post Deep-Dive, Sponsorship Estimator, LLM client)."""
 from .conftest import auth, register
 from .test_ai_rag import _seed_creator_posts
 
