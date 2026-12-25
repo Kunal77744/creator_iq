@@ -28,24 +28,24 @@ React 18 (Vite + Recharts, 360px Mobile Drawer)
 
 ---
 
-## RAG Design, Evaluation & Honest Limits
+## RAG Design & Evaluation
 
-- **Single-Model Vector Store:** `content_embeddings` tracks `embedding_model` per row with an HNSW cosine index (`0006_ai_rag_hardening`). When `LLM_API_KEY` is configured, indexing batches chunks via Gemini `:batchEmbedContents` (`gemini-embedding-001`, 384-dim) and **fails the entire job** on provider errors rather than mixing Gemini and hash vectors. When unconfigured, it uses deterministic `local-hash-384`.
-- **Hybrid SQL + Vector Agent:** Substring keyword routing was removed from `retrieve_similar_chunks()`. Instead, the Growth Agent explicitly chooses between `query_content_analytics_sql` (ranking/aggregates) and `search_creator_content_rag` (semantic posts/transcripts/comments).
-- **Gemini Discovery & Transparency:** `discover_gemini_models()` queries `models.list` (cached 1h), filters `thought: true` parts, logs prompt blocks/thinking-only errors to `last_error`, and returns `"source"` (`llm`, `llm_function_calling`, `formula`, or `fallback`) honestly on every endpoint.
+- **Single-Model Vector Store:** `content_embeddings` stores `embedding_model` per row with an HNSW cosine index (`0006_ai_rag_hardening`). When `LLM_API_KEY` is configured, indexing batches chunks via Gemini `:batchEmbedContents` (`gemini-embedding-001`, 384-dim) and fails the job on provider errors instead of mixing Gemini and local hash vectors. Without an API key, it falls back to deterministic `local-hash-384` feature hashing.
+- **Hybrid SQL + Vector Agent:** The Growth Agent chooses explicitly between `query_content_analytics_sql` (for rankings and aggregates) and `search_creator_content_rag` (for semantic search across posts, transcripts, and comments).
+- **Model Discovery & Source Labels:** `discover_gemini_models()` caches `models.list` results for 1h, filters `thought: true` parts, logs errors to `last_error`, and returns source fields (`source`, `summary_source`, `insights_source`) so callers can tell LLM output apart from formula or fallback text.
 - **Evaluation (`backend/scripts/eval_rag.py`):**
-  - Observed offline retrieval evaluation (`local-hash-384`): **15/15 passed (100.0%)** across semantic post, comment, and deployment/security queries.
-  - *Honest limit:* `local-hash-384` is lexical/trigram feature hashing—it cannot match pure synonyms without a live `LLM_API_KEY` (`gemini-embedding-001`).
+  - Runs 15 offline smoke-test queries over 6 sample documents when Postgres isn't available. Because `local-hash-384` is lexical/trigram hashing, those checks only verify pipeline wiring—not true semantic synonym recall, which requires a live `LLM_API_KEY` (`gemini-embedding-001`).
 
 ---
 
 ## Security Notes
 
-- Passwords hashed with `bcrypt`; JWTs signed with `HS256` (`SECRET_KEY` enforced >= 16 chars in production).
+- Passwords hashed with `bcrypt`; JWTs signed with `HS256` (`SECRET_KEY` enforced >= 32 chars in production).
 - Object-level authorization enforced across campaigns, invites, payouts, posts, revenue, notifications, and consent-based agency links.
-- LinkedIn OAuth uses a short-lived Redis nonce (`state`) rather than passing session JWTs in URLs.
+- OAuth tokens are encrypted at rest with Fernet (`TOKEN_ENCRYPTION_KEY` required in production, including Vercel).
+- LinkedIn OAuth uses a short-lived Redis nonce (`state`) instead of passing session JWTs in URLs.
 - MCP server (`app.ai.mcp.server`) requires a valid JWT (`auth_token` or `CREATORIQ_MCP_TOKEN`); raw `user_id` parameters are not accepted.
-- Demo accounts (`@creatoriq.com`, `Demo@1234`) are clearly badged on `/login`, protected against password/deactivation changes, and reset daily via Celery Beat.
+- Demo accounts (`@creatoriq.com`, `Demo@1234`) are badged on `/login`, protected against password/deactivation changes, and reset daily via Celery Beat.
 
 ---
 
@@ -56,7 +56,8 @@ Copy `.env.example` (or `backend/.env.example`) to `backend/.env`:
 | Variable | Required | Description |
 |---|---|---|
 | `DATABASE_URL` | Yes | PostgreSQL + `pgvector` URL (`postgresql+psycopg2://...`) |
-| `SECRET_KEY` | Yes | Strong random secret (16+ chars in production) |
+| `SECRET_KEY` | Yes | Strong random secret (32+ chars in production) |
+| `TOKEN_ENCRYPTION_KEY` | Prod | Fernet key for encrypting stored OAuth tokens |
 | `REDIS_URL` | Optional | Redis URL for cache, rate limits, OAuth state & Celery |
 | `FRONTEND_ORIGIN` | Yes | Allowed CORS origin(s), e.g. `http://localhost:5173` |
 | `SEED_DEMO_USERS` | Optional | `true` to seed 4 demo accounts (`Demo@1234`) |
@@ -99,5 +100,7 @@ npm run dev
 ---
 
 ## Known Limitations
-- Instagram and YouTube sync fall back to clearly labelled demo/mock payloads when `YOUTUBE_API_KEY` / `RAPIDAPI_KEY` are unset.
+- The Instagram basic RapidAPI endpoint syncs profile followers and media count only; post-level views are not fabricated.
+- Audience demographics are labelled as sample data because platform Analytics OAuth isn't wired up yet.
+- Follower growth charts only plot real recorded daily snapshots (no synthetic backfill).
 - Full PostgreSQL integration tests and Playwright E2E require Docker/PostgreSQL (`pgvector`) and Redis running locally or in CI.
