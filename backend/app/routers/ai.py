@@ -168,6 +168,8 @@ def get_ai_insights(current_user: User = Depends(get_current_user), db: Session 
         "insights": insights,
         "recommended_rate_inr": sp["recommended_rate_inr"],
         "source": "llm" if llm_summary else "fallback",
+        "summary_source": "llm" if llm_summary else "fallback",
+        "insights_source": "formula",
     }
 
 
