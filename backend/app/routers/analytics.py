@@ -365,17 +365,14 @@ def get_audience_analytics(
         if r.followers is not None:
             account_snapshots[r.account_id][r.date] = r.followers
 
-    # Generate continuous day-by-day trajectory for all accounts combined
+    # Build follower history strictly from real recorded snapshots (no synthetic backfill)
+    all_dates = sorted({d for snaps in account_snapshots.values() for d in snaps})
     history = []
-    for i in range(days - 1, -1, -1):
-        target_date = date.today() - timedelta(days=i)
-        day_total = 0
-        for acc in accounts:
-            snaps = account_snapshots.get(acc.account_id, {})
-            if target_date in snaps:
-                day_total += snaps[target_date]
-            else:
-                day_total += max(0, acc.followers - (i * 35))
+    for target_date in all_dates:
+        day_total = sum(
+            account_snapshots.get(acc.account_id, {}).get(target_date, 0)
+            for acc in accounts
+        )
         history.append({"date": target_date.strftime("%d %b"), "followers": day_total})
 
     latest = records[-1] if records else None
@@ -383,20 +380,21 @@ def get_audience_analytics(
     is_live = any(a.is_live for a in accounts)
 
     # YouTube Data API v3 does NOT provide demographics (needs YouTube Analytics API + OAuth).
-    # So these are always labelled as sample data.
+    # So these are always labelled as sample data when real values are unavailable.
     demographics = {
-        "is_sample": True,
+        "is_sample": not has_gender,
         "gender": [
             {"name": "Male", "value": latest.male_percentage if has_gender else 64.5, "color": "#6d4ae8"},
             {"name": "Female", "value": latest.female_percentage if has_gender else 35.5, "color": "#22c55e"},
         ],
         "age_brackets": [["18-24", 38], ["25-34", 44], ["35-44", 12], ["45+", 6]],
         "top_locations": [["India", 48], ["United States", 24], ["United Kingdom", 14], ["Others", 14]],
-        "peak_activity": (latest.active_hours or {}).get("peak", "18:00 - 21:00") if latest else "18:00 - 21:00",
+        "peak_activity": (latest.active_hours or {}).get("peak") if latest else None,
     }
     return {
         "connected": True,
         "is_live": is_live,
+        "has_real_history": len(history) >= 2,
         "current_followers": sum(a.followers for a in accounts),
         "growth_history": history,
         "demographics": demographics,

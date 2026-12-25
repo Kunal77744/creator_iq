@@ -44,32 +44,46 @@ export default function AudiencePage() {
             </article>
             <article className="card">
               <p className="muted">Peak Active Hours</p>
-              <h2>{demo?.peak_activity || "18:00 - 21:00"}</h2>
+              <h2>{demo?.peak_activity || "—"}</h2>
             </article>
             <article className="card">
               <p className="muted">Top Location</p>
-              <h2>{demo?.top_locations?.[0]?.[0] || "India"} ({demo?.top_locations?.[0]?.[1] || 48}%)</h2>
+              <h2>
+                {demo?.top_locations?.[0]
+                  ? `${demo.top_locations[0][0]} (${demo.top_locations[0][1]}%)`
+                  : "—"}
+              </h2>
             </article>
           </div>
 
-          {/* 30-day follower growth area chart */}
+          {/* Follower growth area chart (uses real recorded snapshots only) */}
           <article className="card" style={{ marginBottom: 20 }}>
-            <h3 style={{ marginBottom: 12 }}>30-Day Follower Growth</h3>
-            <div style={{ width: "100%", height: 240 }}>
-              <ResponsiveContainer>
-                <AreaChart data={data.growth_history || []}>
-                  <XAxis dataKey="date" hide={(data.growth_history || []).length > 15} />
-                  <YAxis />
-                  <Tooltip />
-                  <Area type="monotone" dataKey="followers" stroke="#6d4ae8" fill="#ede9fe" strokeWidth={2} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            <h3 style={{ marginBottom: 12 }}>Follower Growth ({days}d)</h3>
+            {(data.growth_history || []).length >= 2 ? (
+              <div style={{ width: "100%", height: 240 }}>
+                <ResponsiveContainer>
+                  <AreaChart data={data.growth_history}>
+                    <XAxis dataKey="date" hide={data.growth_history.length > 15} />
+                    <YAxis />
+                    <Tooltip />
+                    <Area type="monotone" dataKey="followers" stroke="#6d4ae8" fill="#ede9fe" strokeWidth={2} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="muted">Not enough daily snapshots yet to plot a growth trend. Sync again on another day to build real history.</p>
+            )}
           </article>
 
           {/* Demographic breakdown cards: gender, age brackets, and geographic reach */}
           {demo && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
+            <>
+              {demo.is_sample && (
+                <p className="muted" style={{ fontSize: 13, marginBottom: 12 }}>
+                  Showing sample demographic breakdown (real demographics require platform Analytics OAuth).
+                </p>
+              )}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
               <article className="card">
                 <h3 style={{ marginBottom: 10 }}>Gender Distribution</h3>
                 <div style={{ width: "100%", height: 200 }}>
@@ -111,7 +125,8 @@ export default function AudiencePage() {
                   </div>
                 ))}
               </article>
-            </div>
+              </div>
+            </>
           )}
         </>
       )}
