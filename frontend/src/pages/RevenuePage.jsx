@@ -101,7 +101,7 @@ export default function RevenuePage() {
       </div>
 
       {/* Revenue breakdown chart alongside the add-entry form */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: 16, marginBottom: 20 }}>
         <article className="card">
           <h3 style={{ marginBottom: 12 }}>Revenue by Source</h3>
           <div style={{ width: "100%", height: 220 }}>
@@ -117,30 +117,30 @@ export default function RevenuePage() {
         </article>
 
         <article className="card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
             <h3>Add Revenue / Sponsorship</h3>
             <button type="button" className="btn-ai" onClick={estimateRate}>AI Deal Estimator</button>
           </div>
           {estimateNote && <p className="muted" style={{ marginBottom: 8, color: "#4f46e5" }}>{estimateNote}</p>}
           <form onSubmit={addEntry} style={{ display: "grid", gap: 10 }}>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Campaign or revenue title" required style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Campaign or revenue title" required style={{ minWidth: 0, width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <select value={source} onChange={(e) => setSource(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid #cbd5e1" }}>
+              <select value={source} onChange={(e) => setSource(e.target.value)} style={{ minWidth: 0, width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cbd5e1" }}>
                 <option value="sponsorship">Sponsorship</option>
                 <option value="ad_revenue">Ad Revenue</option>
                 <option value="brand_collab">Brand Collab</option>
                 <option value="affiliate">Affiliate</option>
                 <option value="subscription">Subscription</option>
               </select>
-              <select value={platform} onChange={(e) => setPlatform(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid #cbd5e1" }}>
+              <select value={platform} onChange={(e) => setPlatform(e.target.value)} style={{ minWidth: 0, width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cbd5e1" }}>
                 <option value="YouTube">YouTube</option>
                 <option value="Instagram">Instagram</option>
                 <option value="LinkedIn">LinkedIn</option>
               </select>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount (INR)" required style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
-              <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid #cbd5e1" }}>
+              <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount (INR)" required style={{ minWidth: 0, width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }} />
+              <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ minWidth: 0, width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cbd5e1" }}>
                 <option value="paid">Paid</option>
                 <option value="pending">Pending</option>
               </select>

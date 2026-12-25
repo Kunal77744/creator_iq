@@ -227,7 +227,7 @@ export default function AICopilot() {
             e.preventDefault();
             sendPrompt();
           }}
-          style={{ display: "flex", gap: 8 }}
+          style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
         >
           <input
             value={input}
@@ -237,7 +237,7 @@ export default function AICopilot() {
                 ? "Ask the Growth Agent (KPIs, revenue, sponsorship rate, content)..."
                 : "Search your indexed videos via pgvector RAG..."
             }
-            style={{ flex: 1, padding: "10px 14px", borderRadius: 10, border: "1px solid #cbd5e1" }}
+            style={{ flex: 1, minWidth: 0, padding: "10px 14px", borderRadius: 10, border: "1px solid #cbd5e1" }}
           />
           <button className="btn-solid" disabled={busy} type="submit">
             {busy ? "Thinking..." : "Send"}

@@ -330,9 +330,10 @@ export default function CampaignsPage() {
           )}
 
           {selected.payouts && selected.payouts.length > 0 && (
-            <div className="table-wrap">
+            <>
               <h3>Payouts</h3>
-              <table>
+              <div className="table-wrap">
+                <table>
                 <thead>
                   <tr><th>Creator ID</th><th>Amount</th><th>Status</th><th>Action</th></tr>
                 </thead>
@@ -355,7 +356,8 @@ export default function CampaignsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       )}

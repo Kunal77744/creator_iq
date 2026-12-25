@@ -189,7 +189,7 @@ export default function InvitationsPage() {
                         <td>{(req.visibility_scopes || []).join(", ")}</td>
                         <td>
                           {req.status === "requested" ? (
-                            <div style={{ display: "flex", gap: 6 }}>
+                            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                               <button type="button" className="btn-ai" disabled={busy} onClick={() => respondAgency(req.agency_id, "accept")}>Accept</button>
                               <button type="button" className="btn-outline" disabled={busy} onClick={() => respondAgency(req.agency_id, "decline")}>Decline</button>
                             </div>
