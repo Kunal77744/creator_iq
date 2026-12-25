@@ -1,6 +1,6 @@
 """Revenue and monetization endpoints for listing, creating, and deleting income entries."""
 
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Literal, Optional
 
@@ -33,29 +33,6 @@ class RevenueCreate(BaseModel):
     amount: Decimal = Field(gt=0)
     status: Literal["paid", "pending"] = "paid"
     earned_at: Optional[date] = None
-
-
-def _seed_if_empty(user: User, db: Session) -> None:
-    """Seed sample revenue entries once for @creatoriq.com demo accounts if none exist."""
-    if not user.email.endswith("@creatoriq.com"):
-        return
-    exists = db.scalar(select(RevenueEntry.revenue_id).where(RevenueEntry.user_id == user.user_id))
-    if exists:
-        return
-    today = date.today()
-    samples = [
-        ("sponsorship", "Notion AI Campus Campaign", "YouTube", 24000.0, "paid", today - timedelta(days=3)),
-        ("ad_revenue", "YouTube AdSense Monthly Payout", "YouTube", 14500.0, "paid", today - timedelta(days=8)),
-        ("brand_collab", "Boat Audio Reel Integration", "Instagram", 18000.0, "paid", today - timedelta(days=14)),
-        ("affiliate", "Amazon Tech Gear Links", "YouTube", 6200.0, "paid", today - timedelta(days=19)),
-        ("subscription", "Channel Memberships", "YouTube", 4800.0, "paid", today - timedelta(days=25)),
-        ("sponsorship", "Scaler Dev Workshop Promo", "LinkedIn", 15000.0, "pending", today - timedelta(days=1)),
-    ]
-    for src, title, plat, amt, st, dt in samples:
-        db.add(RevenueEntry(
-            user_id=user.user_id, source=src, title=title, platform=plat, amount=amt, status=st, earned_at=dt
-        ))
-    db.commit()
 
 
 @router.get("")

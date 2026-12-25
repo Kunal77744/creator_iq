@@ -11,24 +11,6 @@ from ..models import Notification, User
 router = APIRouter(prefix="/notifications", tags=["Notifications & Alerts"])
 
 
-def _seed_if_empty(user: User, db: Session) -> None:
-    """Seed sample notifications once for @creatoriq.com demo accounts if none exist."""
-    if not user.email.endswith("@creatoriq.com"):
-        return
-    exists = db.scalar(select(Notification.notification_id).where(Notification.user_id == user.user_id))
-    if exists:
-        return
-    samples = [
-        ("Engagement Spike Detected", "Your latest YouTube video crossed 7.5% engagement rate, 18% above your 30-day average.", "engagement"),
-        ("Sponsorship Payout Received", "Notion AI Campus Campaign (₹24,000) has been marked as paid.", "revenue"),
-        ("Weekly Analytics Report Ready", "Your weekly multi-platform performance summary is ready to export in Reports.", "performance"),
-        ("Peak Audience Window", "Most of your audience is active between 18:00 - 21:00 IST. Schedule your next upload accordingly.", "performance"),
-    ]
-    for title, msg, cat in samples:
-        db.add(Notification(user_id=user.user_id, title=title, message=msg, category=cat, is_read=False))
-    db.commit()
-
-
 @router.get("")
 def list_notifications(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Return all notifications for the current user along with the unread count."""

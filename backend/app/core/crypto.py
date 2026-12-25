@@ -18,9 +18,13 @@ def _get_fernet() -> Fernet:
     if key:
         return Fernet(key.encode("utf-8"))
 
-    env = os.getenv("ENV", "development").strip().lower()
-    if env == "production":
-        raise RuntimeError("TOKEN_ENCRYPTION_KEY must be set when ENV=production")
+    is_prod = (
+        os.getenv("ENV", "").strip().lower() == "production"
+        or os.getenv("VERCEL_ENV", "").strip().lower() == "production"
+        or os.getenv("VERCEL", "").strip() == "1"
+    )
+    if is_prod:
+        raise RuntimeError("TOKEN_ENCRYPTION_KEY must be set in production.")
 
     # Non-production deterministic fallback derived from SECRET_KEY
     digest = hashlib.sha256(SECRET_KEY.encode("utf-8")).digest()
